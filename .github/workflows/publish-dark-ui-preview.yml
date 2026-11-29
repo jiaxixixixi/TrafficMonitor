@@ -1,0 +1,53 @@
+name: Publish TrafficMonitor Dark UI preview
+
+on:
+  push:
+    branches: [release/1.8.6-taskbar-only.1]
+    paths: ['.github/workflows/publish-dark-ui-preview.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46279791579
+          name: TrafficMonitor-DarkUI-x64-full
+          path: dist
+      - name: Verify and publish the full x64 package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TM_SOURCE_COMMIT: '981d2de85f12d2d25fa1933f8e7ee28c2723b8c8'
+          TM_ZIP_SHA256: '0299E667EA33EA2A6F83C7E23A1518614F18D7DC5C2D0397CE852227CD29CD30'
+          TM_RELEASE_TAG: '1.8.6-taskbar-only.1'
+        run: |
+          $zip = 'dist/TrafficMonitor-DarkUI-x64-full.zip'
+          $actualHash = (Get-FileHash -LiteralPath $zip).Hash
+          $listedHash = (Get-Content -LiteralPath "$zip.sha256" -Raw).Trim().Split(' ')[0]
+          if ($actualHash -ne $env:TM_ZIP_SHA256 -or $actualHash -ne $listedHash) {
+            throw 'The tested package checksum differs'
+          }
+          $notes = @"
+          Windows x64 完整版，包含硬件监控支持。
+
+          - 移除悬浮主窗口及其设置、皮肤和菜单命令。
+          - 保留任务栏显示、通知区、监控采集、历史流量和插件管理。
+          - 选项包含任务栏窗口设置和常规设置。首次运行默认开启任务栏显示。
+          - 关闭任务栏显示后，可从通知区菜单重新打开。
+          - 保留深色菜单、深灰悬停提示和固定圆角的任务栏占用柱。PowerMon 设置的深色样式由 PowerMon 1.3.14 或更新版本提供。
+          - ZIP 随附 SHA-256 校验文件。
+
+          构建提交：$env:TM_SOURCE_COMMIT
+          "@
+          Set-Content -LiteralPath release-notes.md -Value $notes -Encoding utf8
+          $releaseZip = 'dist/TrafficMonitor-TaskbarOnly-x64-full.zip'
+          Copy-Item -LiteralPath $zip -Destination $releaseZip
+          "$($actualHash.ToLowerInvariant())  TrafficMonitor-TaskbarOnly-x64-full.zip" | Set-Content -LiteralPath "$releaseZip.sha256" -Encoding ascii
+          gh release create $env:TM_RELEASE_TAG $releaseZip "$releaseZip.sha256" --repo $env:GITHUB_REPOSITORY --target $env:TM_SOURCE_COMMIT --prerelease --title 'TrafficMonitor 1.8.6 任务栏版（Windows x64）' --notes-file release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release publication failed' }
