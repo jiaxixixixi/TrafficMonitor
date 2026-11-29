@@ -60,6 +60,19 @@ namespace DarkUi
         return static_cast<HBRUSH>((field ? fieldBrush : dialogBrush).GetSafeHandle());
     }
 
+    inline void ApplyToTooltip(CToolTipCtrl& tooltip, int build)
+    {
+        if (!Enabled(build))
+            return;
+
+        // The tooltip ignores explicit colors while visual styles are active.
+        if (SUCCEEDED(::SetWindowTheme(tooltip.GetSafeHwnd(), L"", L"")))
+        {
+            tooltip.SetTipBkColor(Background);
+            tooltip.SetTipTextColor(Text);
+        }
+    }
+
     inline bool IsClass(HWND window, const wchar_t* name)
     {
         wchar_t actual[32]{};

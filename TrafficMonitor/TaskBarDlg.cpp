@@ -12,6 +12,7 @@
 #include "DrawCommonFactory.h"
 #include "WindowsWebExperienceDetector.h"
 #include "TaskbarHelper.h"
+#include "DarkUi.h"
 
 #ifdef DEBUG
 // DX调试信息捕获
@@ -1122,6 +1123,7 @@ BOOL CTaskBarDlg::OnInitDialog()
     //初始化鼠标提示
     if (IsWindow(GetSafeHwnd()) && m_tool_tips.Create(this, TTS_ALWAYSTIP) && IsWindow(m_tool_tips.GetSafeHwnd()))
     {
+        DarkUi::ApplyToTooltip(m_tool_tips, theApp.m_win_version.GetBuildNumber());
         m_tool_tips.SetMaxTipWidth(600);
         m_tool_tips.AddTool(this, _T(""));
         SetToolTipsTopMost();       //设置提示信息总是置顶
