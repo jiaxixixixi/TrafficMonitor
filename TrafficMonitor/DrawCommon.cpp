@@ -139,9 +139,9 @@ void CDrawCommon::FillRect(CRect rect, COLORREF color, BYTE alpha)
     m_pDC->FillSolidRect(rect, color);
 }
 
-void CDrawCommon::FillRoundedRect(CRect rect, COLORREF color, int radius, BYTE alpha)
+void CDrawCommon::FillRoundedRect(CRect rect, CRect clip, COLORREF color, int radius, BYTE alpha)
 {
-    m_gdi_plus_drawer.FillRoundedRect(rect, color, radius, alpha);
+    m_gdi_plus_drawer.FillRoundedRect(rect, clip, color, radius, alpha);
 }
 
 void CDrawCommon::FillRectWithBackColor(CRect rect)

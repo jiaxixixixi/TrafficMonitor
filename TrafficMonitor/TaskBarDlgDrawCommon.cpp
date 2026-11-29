@@ -1661,13 +1661,15 @@ void CTaskBarDlgDrawCommon::FillRect(CRect rect, COLORREF color, BYTE alpha)
     m_p_device_context->FillRectangle(rect_f, m_p_d2d1_device_context_support->GetRawForeSolidColorBruch());
 }
 
-void CTaskBarDlgDrawCommon::FillRoundedRect(CRect rect, COLORREF color, int radius, BYTE alpha)
+void CTaskBarDlgDrawCommon::FillRoundedRect(CRect rect, CRect clip, COLORREF color, int radius, BYTE alpha)
 {
     const auto radius_f = static_cast<float>(radius);
     const D2D1_ROUNDED_RECT rounded_rect{ Convert(rect), radius_f, radius_f };
     m_p_d2d1_device_context_support->SetForeColor(color, alpha);
+    m_p_device_context->PushAxisAlignedClip(Convert(clip), D2D1_ANTIALIAS_MODE_ALIASED);
     m_p_device_context->FillRoundedRectangle(
         rounded_rect, m_p_d2d1_device_context_support->GetRawForeSolidColorBruch());
+    m_p_device_context->PopAxisAlignedClip();
 }
 
 void CTaskBarDlgDrawCommon::DrawRectOutLine(CRect rect, COLORREF color, int width, bool dot_line, BYTE alpha, int radius)

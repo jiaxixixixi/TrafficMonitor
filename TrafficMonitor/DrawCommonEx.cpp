@@ -117,7 +117,7 @@ static void CreateRoundRectPath(Gdiplus::GraphicsPath* pPath, const Gdiplus::Rec
 
 }
 
-void CDrawCommonEx::FillRoundedRect(CRect rect, COLORREF color, int radius, BYTE alpha)
+void CDrawCommonEx::FillRoundedRect(CRect rect, CRect clip, COLORREF color, int radius, BYTE alpha)
 {
     Gdiplus::GraphicsPath path;
     CreateRoundRectPath(&path, CGdiPlusHelper::CRectToGdiplusRect(rect), static_cast<float>(radius));
@@ -125,6 +125,8 @@ void CDrawCommonEx::FillRoundedRect(CRect rect, COLORREF color, int radius, BYTE
 
     const auto state = m_pGraphics->Save();
     m_pGraphics->SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    m_pGraphics->SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+    m_pGraphics->SetClip(CGdiPlusHelper::CRectToGdiplusRect(clip), Gdiplus::CombineModeIntersect);
     m_pGraphics->FillPath(&brush, &path);
     m_pGraphics->Restore(state);
 }

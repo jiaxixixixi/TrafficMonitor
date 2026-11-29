@@ -469,11 +469,16 @@ void CTaskBarDlg::TryDrawStatusBar(IDrawCommon& drawer, const CRect& rect_bar, i
         drawer.DrawRectOutLine(rect_bar, graph_color, 1, true, 255, radius);
     if (rect_fill.IsRectEmpty())
         return;
-    const int fill_radius = (std::min)(radius, rect_fill.Width() / 2);
-    if (fill_radius > 0)
-        drawer.FillRoundedRect(rect_fill, graph_color, fill_radius);
-    else
+    if (radius == 0)
+    {
         drawer.FillRect(rect_fill, graph_color);
+        return;
+    }
+
+    // A short fill clips the fixed-radius shape instead of squeezing its corners.
+    CRect rounded_fill(rect_fill);
+    rounded_fill.right = rounded_fill.left + (std::max)(rect_fill.Width(), 2 * radius);
+    drawer.FillRoundedRect(rounded_fill, rect_fill, graph_color, radius);
 }
 
 bool CTaskBarDlg::AdjustWindowPos(bool force_adjust)
