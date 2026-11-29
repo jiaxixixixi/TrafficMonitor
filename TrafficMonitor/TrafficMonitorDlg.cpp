@@ -106,18 +106,6 @@ BEGIN_MESSAGE_MAP(CTrafficMonitorDlg, CDialog)
 END_MESSAGE_MAP()
 
 
-    //添加插件项目的鼠标提示
-    tip_info += theApp.GetPlauginTooltipInfo().c_str();
-
-    //{
-    //    tip_info += L"\r\n";
-    //    tip_info += m_tBarDlg->GetTaskbarDebugString().c_str();
-    //}
-
-    return tip_info;
-}
-
-
 void CTrafficMonitorDlg::AutoSelect()
 {
     unsigned __int64 max_in_out_bytes{};
