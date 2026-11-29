@@ -68,7 +68,7 @@ namespace DarkUi
         // The tooltip ignores explicit colors while visual styles are active.
         if (SUCCEEDED(::SetWindowTheme(tooltip.GetSafeHwnd(), L"", L"")))
         {
-            tooltip.SetTipBkColor(Background);
+            tooltip.SetTipBkColor(Field);
             tooltip.SetTipTextColor(Text);
         }
     }
