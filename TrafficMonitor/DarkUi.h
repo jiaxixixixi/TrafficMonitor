@@ -1,0 +1,305 @@
+#pragma once
+
+#include <commctrl.h>
+#include <dwmapi.h>
+#include <uxtheme.h>
+
+#pragma comment(lib, "comctl32.lib")
+#pragma comment(lib, "dwmapi.lib")
+#pragma comment(lib, "uxtheme.lib")
+
+namespace DarkUi
+{
+    inline constexpr COLORREF Background = RGB(32, 32, 32);
+    inline constexpr COLORREF Field = RGB(43, 43, 43);
+    inline constexpr COLORREF Hover = RGB(57, 57, 57);
+    inline constexpr COLORREF Border = RGB(89, 89, 89);
+    inline constexpr COLORREF Text = RGB(241, 241, 241);
+    inline constexpr COLORREF DisabledText = RGB(156, 156, 156);
+    inline constexpr COLORREF Accent = RGB(138, 188, 240);
+
+    inline bool Enabled(int build)
+    {
+        HIGHCONTRASTW contrast{};
+        contrast.cbSize = sizeof(contrast);
+        return build >= 18362
+            && ::SystemParametersInfoW(SPI_GETHIGHCONTRAST, contrast.cbSize, &contrast, 0)
+            && !(contrast.dwFlags & HCF_HIGHCONTRASTON);
+    }
+
+    inline HMODULE ThemeModule()
+    {
+        static const HMODULE module = ::GetModuleHandleW(L"uxtheme.dll");
+        return module;
+    }
+
+    inline void EnableNativeMenus(int build)
+    {
+        if (!Enabled(build) || ThemeModule() == nullptr)
+            return;
+
+        // Windows 10 1903 changed ordinal 135 from a BOOL argument to PreferredAppMode.
+        // Keep native menu semantics and make the optional entry points a no-op if unavailable.
+        enum class AppMode { Default, AllowDark, ForceDark };
+        using SetAppMode = AppMode (WINAPI*)(AppMode);
+        using FlushMenuThemes = void (WINAPI*)();
+        auto setMode = reinterpret_cast<SetAppMode>(::GetProcAddress(ThemeModule(), MAKEINTRESOURCEA(135)));
+        auto flush = reinterpret_cast<FlushMenuThemes>(::GetProcAddress(ThemeModule(), MAKEINTRESOURCEA(136)));
+        if (setMode != nullptr)
+        {
+            setMode(AppMode::ForceDark);
+            if (flush != nullptr)
+                flush();
+        }
+    }
+
+    inline HBRUSH SurfaceBrush(bool field)
+    {
+        static const CBrush dialogBrush(Background);
+        static const CBrush fieldBrush(Field);
+        return static_cast<HBRUSH>((field ? fieldBrush : dialogBrush).GetSafeHandle());
+    }
+
+    inline bool IsClass(HWND window, const wchar_t* name)
+    {
+        wchar_t actual[32]{};
+        ::GetClassNameW(window, actual, _countof(actual));
+        return ::lstrcmpiW(actual, name) == 0;
+    }
+
+    inline int Scale(HWND window, int size)
+    {
+        using GetWindowDpi = UINT (WINAPI*)(HWND);
+        static auto getDpi = reinterpret_cast<GetWindowDpi>(
+            ::GetProcAddress(::GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
+        const UINT dpi = getDpi == nullptr ? 96 : getDpi(window);
+        return ::MulDiv(size, dpi == 0 ? 96 : dpi, 96);
+    }
+
+    inline void PaintTabs(HWND window, HDC dc, const RECT& bounds)
+    {
+        ::FillRect(dc, &bounds, SurfaceBrush(false));
+        const int selected = TabCtrl_GetCurSel(window);
+        const HIMAGELIST images = TabCtrl_GetImageList(window);
+        for (int index = 0; index < TabCtrl_GetItemCount(window); ++index)
+        {
+            RECT tab{};
+            wchar_t label[256]{};
+            TCITEMW item{};
+            item.mask = TCIF_TEXT | TCIF_IMAGE;
+            item.pszText = label;
+            item.cchTextMax = _countof(label);
+            if (!TabCtrl_GetItemRect(window, index, &tab) || !TabCtrl_GetItem(window, index, &item))
+                continue;
+
+            if (index == selected)
+            {
+                ::FillRect(dc, &tab, SurfaceBrush(true));
+                RECT indicator{ tab.left, tab.bottom - Scale(window, 2), tab.right, tab.bottom };
+                const CBrush accent(Accent);
+                ::FillRect(dc, &indicator, static_cast<HBRUSH>(accent.GetSafeHandle()));
+            }
+            tab.left += Scale(window, 8);
+            int width{}, height{};
+            if (images != nullptr && item.iImage >= 0 && ::ImageList_GetIconSize(images, &width, &height))
+            {
+                ::ImageList_Draw(images, item.iImage, dc, tab.left, (tab.top + tab.bottom - height) / 2, ILD_TRANSPARENT);
+                tab.left += width + Scale(window, 5);
+            }
+            ::DrawTextW(dc, label, -1, &tab, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        }
+    }
+
+    inline void PaintButton(HWND window, HDC dc, RECT bounds)
+    {
+        wchar_t label[512]{};
+        ::GetWindowTextW(window, label, _countof(label));
+        const DWORD style = static_cast<DWORD>(::GetWindowLongPtrW(window, GWL_STYLE));
+        const DWORD type = style & BS_TYPEMASK;
+        const DWORD state = static_cast<DWORD>(::SendMessageW(window, BM_GETSTATE, 0, 0));
+        const bool enabled = ::IsWindowEnabled(window) != FALSE;
+        const bool focused = ::GetFocus() == window;
+        const bool hidePrefix = (::SendMessageW(window, WM_QUERYUISTATE, 0, 0) & UISF_HIDEACCEL) != 0;
+        const UINT prefix = hidePrefix ? DT_HIDEPREFIX : 0;
+        ::SetTextColor(dc, enabled ? Text : DisabledText);
+        const CBrush border(focused || type == BS_DEFPUSHBUTTON ? Accent : Border);
+        const HBRUSH borderHandle = static_cast<HBRUSH>(border.GetSafeHandle());
+        const int inset = Scale(window, 7);
+        if (type == BS_GROUPBOX)
+        {
+            RECT caption{ bounds.left + inset, bounds.top, bounds.right - inset, bounds.bottom };
+            ::DrawTextW(dc, label, -1, &caption, DT_SINGLELINE | DT_CALCRECT | prefix);
+            bounds.top += (caption.bottom - caption.top) / 2;
+            ::FrameRect(dc, &bounds, borderHandle);
+            if (*label != L'\0')
+            {
+                ::InflateRect(&caption, Scale(window, 3), 0);
+                ::FillRect(dc, &caption, SurfaceBrush(false));
+                ::InflateRect(&caption, -Scale(window, 3), 0);
+                ::DrawTextW(dc, label, -1, &caption, DT_SINGLELINE | prefix);
+            }
+            return;
+        }
+
+        if (type == BS_PUSHBUTTON || type == BS_DEFPUSHBUTTON)
+        {
+            const CBrush hot(Hover);
+            ::FillRect(dc, &bounds, (state & (BST_PUSHED | BST_HOT)) != 0
+                ? static_cast<HBRUSH>(hot.GetSafeHandle()) : SurfaceBrush(true));
+            ::FrameRect(dc, &bounds, borderHandle);
+            if (const auto icon = reinterpret_cast<HICON>(::SendMessageW(window, BM_GETIMAGE, IMAGE_ICON, 0)))
+            {
+                const int iconSize = Scale(window, 16);
+                ::DrawIconEx(dc, bounds.left + inset, (bounds.top + bounds.bottom - iconSize) / 2,
+                    icon, iconSize, iconSize, 0, nullptr, DI_NORMAL);
+                bounds.left += iconSize + inset;
+            }
+            ::DrawTextW(dc, label, -1, &bounds, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | prefix);
+            return;
+        }
+
+        ::FillRect(dc, &bounds, SurfaceBrush(false));
+        const int size = Scale(window, 15);
+        RECT box{ bounds.left, (bounds.top + bounds.bottom - size) / 2, bounds.left + size, 0 };
+        box.bottom = box.top + size;
+        const bool checked = (state & BST_CHECKED) != 0;
+        if (type == BS_RADIOBUTTON || type == BS_AUTORADIOBUTTON)
+        {
+            const CPen pen(PS_SOLID, Scale(window, 1), checked ? Accent : Border);
+            ::SelectObject(dc, pen.GetSafeHandle());
+            ::SelectObject(dc, SurfaceBrush(true));
+            ::Ellipse(dc, box.left, box.top, box.right, box.bottom);
+            if (checked)
+            {
+                const CBrush dot(Accent);
+                ::SelectObject(dc, dot.GetSafeHandle());
+                ::InflateRect(&box, -Scale(window, 4), -Scale(window, 4));
+                ::Ellipse(dc, box.left, box.top, box.right, box.bottom);
+                ::SelectObject(dc, SurfaceBrush(true));
+            }
+            ::SelectObject(dc, ::GetStockObject(BLACK_PEN));
+        }
+        else
+        {
+            ::FillRect(dc, &box, SurfaceBrush(true));
+            ::FrameRect(dc, &box, borderHandle);
+            if (state & (BST_CHECKED | BST_INDETERMINATE))
+            {
+                ::SetTextColor(dc, enabled ? Accent : DisabledText);
+                ::DrawTextW(dc, checked ? L"\u2713" : L"\u2212", -1, &box, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                ::SetTextColor(dc, enabled ? Text : DisabledText);
+            }
+        }
+        bounds.left += size + Scale(window, 5);
+        ::DrawTextW(dc, label, -1, &bounds, DT_SINGLELINE | DT_VCENTER | prefix);
+        if (focused && !(::SendMessageW(window, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS))
+            ::DrawFocusRect(dc, &bounds);
+    }
+
+    inline LRESULT CALLBACK SettingsSubclass(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
+        UINT_PTR id, DWORD_PTR control)
+    {
+        if (message == WM_NCDESTROY)
+            ::RemoveWindowSubclass(window, SettingsSubclass, id);
+
+        if (message == WM_CTLCOLORDLG)
+            return reinterpret_cast<LRESULT>(SurfaceBrush(false));
+        if (message == WM_CTLCOLORSTATIC || message == WM_CTLCOLOREDIT || message == WM_CTLCOLORLISTBOX)
+        {
+            const auto dc = reinterpret_cast<HDC>(wParam);
+            const auto child = reinterpret_cast<HWND>(lParam);
+            const bool field = message != WM_CTLCOLORSTATIC || IsClass(child, L"Edit");
+            ::SetTextColor(dc, ::IsWindowEnabled(child) ? Text : DisabledText);
+            ::SetBkColor(dc, field ? Field : Background);
+            ::SetBkMode(dc, field ? OPAQUE : TRANSPARENT);
+            return reinterpret_cast<LRESULT>(SurfaceBrush(field));
+        }
+        if (message == WM_ERASEBKGND && control != 0)
+            return TRUE;
+        if (message == WM_ERASEBKGND && IsClass(window, L"#32770"))
+        {
+            RECT bounds{};
+            ::GetClientRect(window, &bounds);
+            ::FillRect(reinterpret_cast<HDC>(wParam), &bounds, SurfaceBrush(false));
+            return TRUE;
+        }
+        if (message == WM_PAINT && control != 0)
+        {
+            PAINTSTRUCT paint{};
+            const HDC dc = ::BeginPaint(window, &paint);
+            const int saved = ::SaveDC(dc);
+            const auto font = reinterpret_cast<HFONT>(::SendMessageW(window, WM_GETFONT, 0, 0));
+            if (font != nullptr)
+                ::SelectObject(dc, font);
+            ::SetBkMode(dc, TRANSPARENT);
+            ::SetTextColor(dc, Text);
+            RECT bounds{};
+            ::GetClientRect(window, &bounds);
+            if (control == 1)
+                PaintTabs(window, dc, bounds);
+            else
+                PaintButton(window, dc, bounds);
+            ::RestoreDC(dc, saved);
+            ::EndPaint(window, &paint);
+            return 0;
+        }
+        return ::DefSubclassProc(window, message, wParam, lParam);
+    }
+
+    inline void ThemeSettingsWindow(HWND window)
+    {
+        using AllowDarkForWindow = BOOL (WINAPI*)(HWND, BOOL);
+        static const auto allowDark = ThemeModule() == nullptr ? nullptr : reinterpret_cast<AllowDarkForWindow>(
+            ::GetProcAddress(ThemeModule(), MAKEINTRESOURCEA(133)));
+        if (allowDark != nullptr)
+            allowDark(window, TRUE);
+
+        const bool combo = IsClass(window, L"ComboBox");
+        ::SetWindowTheme(window, combo || IsClass(window, L"Edit") ? L"DarkMode_CFD" : L"DarkMode_Explorer", nullptr);
+        const auto style = ::GetWindowLongPtrW(window, GWL_STYLE);
+        const bool tab = IsClass(window, WC_TABCONTROLW);
+        const bool button = IsClass(window, L"Button") && (style & BS_TYPEMASK) != BS_OWNERDRAW
+            && !(style & BS_BITMAP);
+        const DWORD_PTR control = tab ? 1 : button ? 2 : 0;
+        if (tab)
+            ::SetWindowLongPtrW(window, GWL_STYLE, style | WS_CLIPCHILDREN);
+        if (control != 0 || combo || IsClass(window, L"#32770"))
+            ::SetWindowSubclass(window, SettingsSubclass, 1, control);
+        if (combo)
+        {
+            COMBOBOXINFO info{};
+            info.cbSize = sizeof(info);
+            if (::GetComboBoxInfo(window, &info) && info.hwndList != nullptr)
+            {
+                if (allowDark != nullptr)
+                    allowDark(info.hwndList, TRUE);
+                ::SetWindowTheme(info.hwndList, L"DarkMode_Explorer", nullptr);
+            }
+        }
+    }
+
+    inline BOOL CALLBACK ThemeSettingsChild(HWND window, LPARAM)
+    {
+        ThemeSettingsWindow(window);
+        return TRUE;
+    }
+
+    inline void ApplyToSettings(HWND window, int build)
+    {
+        if (!Enabled(build))
+            return;
+
+        const BOOL dark = TRUE;
+        // Attribute 20 is DWMWA_USE_IMMERSIVE_DARK_MODE in current SDKs.
+        if (FAILED(::DwmSetWindowAttribute(window, 20, &dark, sizeof(dark))))
+            ::DwmSetWindowAttribute(window, 19, &dark, sizeof(dark));
+        if (build >= 22000)
+        {
+            ::DwmSetWindowAttribute(window, 35, &Background, sizeof(Background)); // Caption color
+            ::DwmSetWindowAttribute(window, 36, &Text, sizeof(Text));             // Caption text color
+        }
+        ThemeSettingsWindow(window);
+        ::EnumChildWindows(window, ThemeSettingsChild, 0);
+        ::RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+    }
+}

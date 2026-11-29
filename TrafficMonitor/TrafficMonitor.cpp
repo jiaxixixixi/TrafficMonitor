@@ -12,6 +12,7 @@
 #include "auto_start_helper.h"
 #include "AppAlreadyRuningDlg.h"
 #include "WindowsSettingHelper.h"
+#include "DarkUi.h"
 #include "SkinManager.h"
 #include "SettingsHelper.h"
 #ifndef DISABLE_WINDOWS_WEB_EXPERIENCE_DETECTOR
@@ -1041,6 +1042,7 @@ BOOL CTrafficMonitorApp::InitInstance()
     // 公共控件类。
     InitCtrls.dwICC = ICC_WIN95_CLASSES;
     InitCommonControlsEx(&InitCtrls);
+    DarkUi::EnableNativeMenus(m_win_version.GetBuildNumber());
 
     CWinApp::InitInstance();
 
