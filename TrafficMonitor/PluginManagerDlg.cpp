@@ -7,6 +7,7 @@
 #include "FilePathHelper.h"
 #include "PluginInfoDlg.h"
 #include "WIC.h"
+#include "DarkUi.h"
 
 
 // CPluginManagerDlg 对话框
@@ -254,7 +255,8 @@ void CPluginManagerDlg::OnBnClickedOptinsButton()
         auto plugin_info = theApp.m_plugins.GetPlugins()[m_item_selected];
         if (plugin_info.plugin != nullptr)
         {
-            ITMPlugin::OptionReturn rtn = plugin_info.plugin->ShowOptionsDialog(m_hWnd);
+            ITMPlugin::OptionReturn rtn = DarkUi::ShowPluginOptions(
+                *plugin_info.plugin, m_hWnd, theApp.m_win_version.GetBuildNumber());
             if (rtn == ITMPlugin::OR_OPTION_NOT_PROVIDED)
                 MessageBox(CCommon::LoadText(IDS_PLUGIN_NO_OPTIONS_INFO), nullptr, MB_ICONINFORMATION | MB_OK);
             //else if (rtn == ITMPlugin::OR_OPTION_CHANGED)

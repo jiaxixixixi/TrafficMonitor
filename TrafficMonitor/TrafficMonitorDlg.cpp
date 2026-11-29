@@ -18,6 +18,7 @@
 #include "WineTaskbarDlg.h"
 #include "TaskbarHelper.h"
 #include "SkinManager.h"
+#include "DarkUi.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -3014,7 +3015,7 @@ void CTrafficMonitorDlg::OnPluginOptions()
         if (plugin != nullptr)
         {
             //显示插件的选项设置
-            auto rtn = plugin->ShowOptionsDialog(GetSafeHwnd());
+            auto rtn = DarkUi::ShowPluginOptions(*plugin, GetSafeHwnd(), theApp.m_win_version.GetBuildNumber());
             if (rtn == ITMPlugin::OR_OPTION_NOT_PROVIDED)
                 MessageBox(CCommon::LoadText(IDS_PLUGIN_NO_OPTIONS_INFO), nullptr, MB_ICONINFORMATION | MB_OK);
         }
@@ -3048,7 +3049,7 @@ void CTrafficMonitorDlg::OnPluginOptionsTaksbar()
         if (plugin != nullptr)
         {
             //显示插件的选项设置
-            auto rtn = plugin->ShowOptionsDialog(m_tBarDlg->GetSafeHwnd());
+            auto rtn = DarkUi::ShowPluginOptions(*plugin, m_tBarDlg->GetSafeHwnd(), theApp.m_win_version.GetBuildNumber());
             if (rtn == ITMPlugin::OR_OPTION_CHANGED)    //选项设置有更改，重新打开任务栏窗口
             {
                 //CloseTaskBarWnd();

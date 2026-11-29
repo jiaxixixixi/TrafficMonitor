@@ -3,6 +3,7 @@
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <uxtheme.h>
+#include "PluginInterface.h"
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "dwmapi.lib")
@@ -75,7 +76,7 @@ namespace DarkUi
 
     inline bool IsClass(HWND window, const wchar_t* name)
     {
-        wchar_t actual[32]{};
+        wchar_t actual[128]{};
         ::GetClassNameW(window, actual, _countof(actual));
         return ::lstrcmpiW(actual, name) == 0;
     }
@@ -209,9 +210,13 @@ namespace DarkUi
             ::DrawFocusRect(dc, &bounds);
     }
 
+    enum class SettingsPaint : DWORD_PTR { Native, Tab, Button, Dialog };
+
     inline LRESULT CALLBACK SettingsSubclass(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
-        UINT_PTR id, DWORD_PTR control)
+        UINT_PTR id, DWORD_PTR data)
     {
+        const auto control = static_cast<SettingsPaint>(data);
+        const bool custom_control = control == SettingsPaint::Tab || control == SettingsPaint::Button;
         if (message == WM_NCDESTROY)
             ::RemoveWindowSubclass(window, SettingsSubclass, id);
 
@@ -227,16 +232,16 @@ namespace DarkUi
             ::SetBkMode(dc, field ? OPAQUE : TRANSPARENT);
             return reinterpret_cast<LRESULT>(SurfaceBrush(field));
         }
-        if (message == WM_ERASEBKGND && control != 0)
+        if (message == WM_ERASEBKGND && custom_control)
             return TRUE;
-        if (message == WM_ERASEBKGND && IsClass(window, L"#32770"))
+        if (message == WM_ERASEBKGND && control == SettingsPaint::Dialog)
         {
             RECT bounds{};
             ::GetClientRect(window, &bounds);
             ::FillRect(reinterpret_cast<HDC>(wParam), &bounds, SurfaceBrush(false));
             return TRUE;
         }
-        if (message == WM_PAINT && control != 0)
+        if (message == WM_PAINT && custom_control)
         {
             PAINTSTRUCT paint{};
             const HDC dc = ::BeginPaint(window, &paint);
@@ -248,7 +253,7 @@ namespace DarkUi
             ::SetTextColor(dc, Text);
             RECT bounds{};
             ::GetClientRect(window, &bounds);
-            if (control == 1)
+            if (control == SettingsPaint::Tab)
                 PaintTabs(window, dc, bounds);
             else
                 PaintButton(window, dc, bounds);
@@ -259,7 +264,7 @@ namespace DarkUi
         return ::DefSubclassProc(window, message, wParam, lParam);
     }
 
-    inline void ThemeSettingsWindow(HWND window)
+    inline void ThemeSettingsWindow(HWND window, bool root = false)
     {
         using AllowDarkForWindow = BOOL (WINAPI*)(HWND, BOOL);
         static const auto allowDark = ThemeModule() == nullptr ? nullptr : reinterpret_cast<AllowDarkForWindow>(
@@ -273,11 +278,25 @@ namespace DarkUi
         const bool tab = IsClass(window, WC_TABCONTROLW);
         const bool button = IsClass(window, L"Button") && (style & BS_TYPEMASK) != BS_OWNERDRAW
             && !(style & BS_BITMAP);
-        const DWORD_PTR control = tab ? 1 : button ? 2 : 0;
+        const bool dialog = root || IsClass(window, L"#32770");
+        auto paint = SettingsPaint::Native;
         if (tab)
-            ::SetWindowLongPtrW(window, GWL_STYLE, style | WS_CLIPCHILDREN);
-        if (control != 0 || combo || IsClass(window, L"#32770"))
-            ::SetWindowSubclass(window, SettingsSubclass, 1, control);
+        {
+            paint = SettingsPaint::Tab;
+            ::SetWindowLongPtrW(window, GWL_STYLE, style | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+        }
+        else if (button)
+            paint = SettingsPaint::Button;
+        else if (dialog)
+            paint = SettingsPaint::Dialog;
+        if (paint != SettingsPaint::Native || combo)
+            ::SetWindowSubclass(window, SettingsSubclass, 1, static_cast<DWORD_PTR>(paint));
+        if (IsClass(window, WC_TREEVIEWW))
+        {
+            TreeView_SetBkColor(window, Field);
+            TreeView_SetTextColor(window, Text);
+            TreeView_SetLineColor(window, Border);
+        }
         if (combo)
         {
             COMBOBOXINFO info{};
@@ -311,8 +330,80 @@ namespace DarkUi
             ::DwmSetWindowAttribute(window, 35, &Background, sizeof(Background)); // Caption color
             ::DwmSetWindowAttribute(window, 36, &Text, sizeof(Text));             // Caption text color
         }
-        ThemeSettingsWindow(window);
+        ThemeSettingsWindow(window, true);
         ::EnumChildWindows(window, ThemeSettingsChild, 0);
         ::RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+    }
+
+    class PluginSettingsTheme
+    {
+    public:
+        PluginSettingsTheme(HWND owner, int build) : m_owner(owner), m_build(build)
+        {
+            if (m_owner != nullptr && Enabled(build) && s_current == nullptr)
+            {
+                // The plugin creates its own modal window. Observe initialization on this UI thread only.
+                m_hook = ::SetWindowsHookExW(WH_CALLWNDPROCRET, OnWindowInitialized, nullptr, ::GetCurrentThreadId());
+                if (m_hook != nullptr)
+                    s_current = this;
+            }
+        }
+
+        ~PluginSettingsTheme()
+        {
+            if (m_hook != nullptr)
+            {
+                s_current = nullptr;
+                ::UnhookWindowsHookEx(m_hook);
+            }
+        }
+
+        PluginSettingsTheme(const PluginSettingsTheme&) = delete;
+        PluginSettingsTheme& operator=(const PluginSettingsTheme&) = delete;
+
+    private:
+        static bool IsPluginSettings(HWND window, UINT message)
+        {
+            if (message == WM_CREATE)
+                return IsClass(window, L"TrafficMonitor.AudioMonitor.OptionsWindow")
+                    || IsClass(window, L"CodexUsageOptionsWindow");
+            if (message != WM_INITDIALOG || !IsClass(window, L"#32770"))
+                return false;
+
+            wchar_t title[64]{};
+            ::GetWindowTextW(window, title, _countof(title));
+            return ::lstrcmpW(title, L"PowerMon 设置") == 0 || ::lstrcmpW(title, L"PowerMon Settings") == 0;
+        }
+
+        static LRESULT CALLBACK OnWindowInitialized(int code, WPARAM wParam, LPARAM lParam)
+        {
+            auto* scope = s_current;
+            if (code == HC_ACTION && scope != nullptr && !scope->m_applied)
+            {
+                const auto& message = *reinterpret_cast<const CWPRETSTRUCT*>(lParam);
+                if (IsPluginSettings(message.hwnd, message.message))
+                {
+                    const HWND owner = ::GetWindow(message.hwnd, GW_OWNER);
+                    if (owner == scope->m_owner || owner == ::GetAncestor(scope->m_owner, GA_ROOT))
+                    {
+                        scope->m_applied = true;
+                        ApplyToSettings(message.hwnd, scope->m_build);
+                    }
+                }
+            }
+            return ::CallNextHookEx(nullptr, code, wParam, lParam);
+        }
+
+        inline static thread_local PluginSettingsTheme* s_current{};
+        HWND m_owner{};
+        int m_build{};
+        HHOOK m_hook{};
+        bool m_applied{};
+    };
+
+    inline ITMPlugin::OptionReturn ShowPluginOptions(ITMPlugin& plugin, HWND owner, int build)
+    {
+        const PluginSettingsTheme theme(owner, build);
+        return plugin.ShowOptionsDialog(owner);
     }
 }
