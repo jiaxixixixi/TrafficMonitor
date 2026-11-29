@@ -1,0 +1,50 @@
+name: Publish TrafficMonitor Dark UI preview
+
+on:
+  push:
+    branches: [release/1.8.6-dark-ui.6]
+    paths: ['.github/workflows/publish-dark-ui-preview.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46275084238
+          name: TrafficMonitor-DarkUI-x64-full
+          path: dist
+      - name: Verify and publish the full x64 package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TM_SOURCE_COMMIT: 'dee66b20e1a6c88c8ec8c3b200833c324c9ccdd2'
+          TM_ZIP_SHA256: '115B9A76561CCAD33C6CF6A4A49D9F770DE9C3651AA3B37505425A93877E38F1'
+          TM_RELEASE_TAG: '1.8.6-dark-ui.6'
+        run: |
+          $zip = 'dist/TrafficMonitor-DarkUI-x64-full.zip'
+          $actualHash = (Get-FileHash -LiteralPath $zip).Hash
+          $listedHash = (Get-Content -LiteralPath "$zip.sha256" -Raw).Trim().Split(' ')[0]
+          if ($actualHash -ne $env:TM_ZIP_SHA256 -or $actualHash -ne $listedHash) {
+            throw 'The tested package checksum differs'
+          }
+          $notes = @"
+          Windows x64 完整版，包含硬件监控支持。
+
+          - 右键菜单采用 Windows 原生深色样式。
+          - 「选项设置」的三个标签页使用深色外观。
+          - 任务栏占用柱的圆角半径固定，上下对齐。极短的柱按实际宽度裁切。
+          - 任务栏悬停提示使用更柔和的深灰底（#2B2B2B）和浅色字。
+          - 从 TrafficMonitor 打开的 AudioMonitor、CodexUsage 和 PowerMon 设置页也使用深色样式。
+          - ZIP 随附 SHA-256 校验文件。
+
+          构建提交：$env:TM_SOURCE_COMMIT
+          "@
+          Set-Content -LiteralPath release-notes.md -Value $notes -Encoding utf8
+          gh release create $env:TM_RELEASE_TAG $zip "$zip.sha256" --repo $env:GITHUB_REPOSITORY --target $env:TM_SOURCE_COMMIT --prerelease --title 'TrafficMonitor 1.8.6 插件深色设置（Windows x64）' --notes-file release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release publication failed' }
