@@ -22,6 +22,7 @@ public:
     void DrawWindowText(CRect rect, LPCTSTR lpszString, COLORREF color, Alignment align, bool draw_back_ground, bool multi_line, BYTE alpha) override;
     void SetDrawRect(CRect rect) override;
     void FillRect(CRect rect, COLORREF color, BYTE alpha) override;
+    void FillRoundedRect(CRect rect, COLORREF color, int radius, BYTE alpha) override;
     void DrawRectOutLine(CRect rect, COLORREF color, int width, bool dot_line, BYTE alpha, int radius = 0) override;
     void DrawLine(CPoint start_point, CPoint end_point, COLORREF color, BYTE alpha) override;
     void SetTextColor(const COLORREF color, BYTE alpha) override;

@@ -464,9 +464,16 @@ void CTaskBarDlg::TryDrawStatusBar(IDrawCommon& drawer, const CRect& rect_bar, i
     COLORREF graph_color = theApp.m_taskbar_data.GetUsageGraphColor();
     CSize fill_size = CSize(rect_bar.Width() * usage_percent / 100, rect_bar.Height());
     CRect rect_fill(rect_bar.TopLeft(), fill_size);
+    const int radius = (std::min)({ DPI(3), rect_bar.Width() / 2, rect_bar.Height() / 2 });
     if (theApp.m_taskbar_data.show_graph_dashed_box)
-        drawer.DrawRectOutLine(rect_bar, graph_color, 1, true);
-    drawer.FillRect(rect_fill, graph_color);
+        drawer.DrawRectOutLine(rect_bar, graph_color, 1, true, 255, radius);
+    if (rect_fill.IsRectEmpty())
+        return;
+    const int fill_radius = (std::min)(radius, rect_fill.Width() / 2);
+    if (fill_radius > 0)
+        drawer.FillRoundedRect(rect_fill, graph_color, fill_radius);
+    else
+        drawer.FillRect(rect_fill, graph_color);
 }
 
 bool CTaskBarDlg::AdjustWindowPos(bool force_adjust)

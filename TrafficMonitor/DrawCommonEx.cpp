@@ -117,6 +117,18 @@ static void CreateRoundRectPath(Gdiplus::GraphicsPath* pPath, const Gdiplus::Rec
 
 }
 
+void CDrawCommonEx::FillRoundedRect(CRect rect, COLORREF color, int radius, BYTE alpha)
+{
+    Gdiplus::GraphicsPath path;
+    CreateRoundRectPath(&path, CGdiPlusHelper::CRectToGdiplusRect(rect), static_cast<float>(radius));
+    Gdiplus::SolidBrush brush(CGdiPlusHelper::COLORREFToGdiplusColor(color, alpha));
+
+    const auto state = m_pGraphics->Save();
+    m_pGraphics->SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    m_pGraphics->FillPath(&brush, &path);
+    m_pGraphics->Restore(state);
+}
+
 void CDrawCommonEx::DrawRectOutLine(CRect rect, COLORREF color, int width, bool dot_line, BYTE alpha, int radius)
 {
     // 转换为 GDI+ 矩形
