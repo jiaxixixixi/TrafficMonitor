@@ -338,12 +338,15 @@ namespace DarkUi
     class PluginSettingsTheme
     {
     public:
-        PluginSettingsTheme(HWND owner, int build) : m_owner(owner), m_build(build)
+        PluginSettingsTheme(HWND owner, int build, bool power_mon) : m_owner(owner), m_build(build)
         {
             if (m_owner != nullptr && Enabled(build) && s_current == nullptr)
             {
-                // The plugin creates its own modal window. Observe initialization on this UI thread only.
-                m_hook = ::SetWindowsHookExW(WH_CALLWNDPROCRET, OnWindowInitialized, nullptr, ::GetCurrentThreadId());
+                // MFC can normalize PowerMon's dialog owner when the taskbar is embedded in Explorer.
+                // Observe activation during PowerMon's options call instead of requiring the caller as owner.
+                const int hook_type = power_mon ? WH_CBT : WH_CALLWNDPROCRET;
+                const HOOKPROC callback = power_mon ? OnPowerMonActivated : OnWindowInitialized;
+                m_hook = ::SetWindowsHookExW(hook_type, callback, nullptr, ::GetCurrentThreadId());
                 if (m_hook != nullptr)
                     s_current = this;
             }
@@ -364,15 +367,28 @@ namespace DarkUi
     private:
         static bool IsPluginSettings(HWND window, UINT message)
         {
-            if (message == WM_CREATE)
-                return IsClass(window, L"TrafficMonitor.AudioMonitor.OptionsWindow")
-                    || IsClass(window, L"CodexUsageOptionsWindow");
-            if (message != WM_INITDIALOG || !IsClass(window, L"#32770"))
-                return false;
+            return message == WM_CREATE && (IsClass(window, L"TrafficMonitor.AudioMonitor.OptionsWindow")
+                || IsClass(window, L"CodexUsageOptionsWindow"));
+        }
 
+        static LRESULT CALLBACK OnPowerMonActivated(int code, WPARAM wParam, LPARAM lParam)
+        {
+            const LRESULT next = ::CallNextHookEx(nullptr, code, wParam, lParam);
+            auto* scope = s_current;
+            if (code != HCBT_ACTIVATE || next != 0 || scope == nullptr || scope->m_applied)
+                return next;
+
+            const auto window = reinterpret_cast<HWND>(wParam);
             wchar_t title[64]{};
             ::GetWindowTextW(window, title, _countof(title));
-            return ::lstrcmpW(title, L"PowerMon 设置") == 0 || ::lstrcmpW(title, L"PowerMon Settings") == 0;
+            const bool options_title = ::lstrcmpW(title, L"PowerMon 设置") == 0
+                || ::lstrcmpW(title, L"PowerMon Settings") == 0;
+            if (options_title && ::FindWindowExW(window, nullptr, WC_TABCONTROLW, nullptr) != nullptr)
+            {
+                scope->m_applied = true;
+                ApplyToSettings(window, scope->m_build);
+            }
+            return next;
         }
 
         static LRESULT CALLBACK OnWindowInitialized(int code, WPARAM wParam, LPARAM lParam)
@@ -403,7 +419,10 @@ namespace DarkUi
 
     inline ITMPlugin::OptionReturn ShowPluginOptions(ITMPlugin& plugin, HWND owner, int build)
     {
-        const PluginSettingsTheme theme(owner, build);
+        const wchar_t* url = plugin.GetInfo(ITMPlugin::TMI_URL);
+        const bool power_mon = url != nullptr
+            && ::lstrcmpiW(url, L"https://github.com/jiaxixixixi/Trafficmonitor_PowerMon") == 0;
+        const PluginSettingsTheme theme(owner, build, power_mon);
         return plugin.ShowOptionsDialog(owner);
     }
 }
