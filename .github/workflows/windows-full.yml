@@ -1,0 +1,51 @@
+name: Windows x64 full build
+
+on:
+  push:
+    branches: [win11-side-modern-icons]
+    paths:
+      - '.github/workflows/windows-full.yml'
+      - 'TrafficMonitor.sln'
+      - 'TrafficMonitor/**'
+      - 'OpenHardwareMonitorApi/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: microsoft/setup-msbuild@v2
+      - name: Compile the full x64 solution
+        run: msbuild TrafficMonitor.sln /m /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /verbosity:minimal
+      - name: Verify and package the build
+        shell: pwsh
+        run: |
+          $output = 'Bin/x64/Release'
+          foreach ($file in 'TrafficMonitor.exe', 'OpenHardwareMonitorApi.dll', 'LibreHardwareMonitorLib.dll') {
+            if (!(Test-Path -LiteralPath (Join-Path $output $file) -PathType Leaf)) {
+              throw "Build is missing $file"
+            }
+          }
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path "$output/TrafficMonitor.exe"))
+          $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x8664) {
+            throw 'TrafficMonitor.exe is not x64'
+          }
+          New-Item -ItemType Directory -Path package, dist | Out-Null
+          Copy-Item "$output/TrafficMonitor.exe", "$output/*.dll" -Destination package
+          Copy-Item TrafficMonitor/skins, LICENSE, LICENSE_CN -Recurse -Destination package
+          Set-Content -Path package/BUILD-COMMIT.txt -Value $env:GITHUB_SHA -Encoding ascii
+          $zip = 'dist/TrafficMonitor-DarkUI-x64-full.zip'
+          Compress-Archive -Path package/* -DestinationPath $zip
+          $digest = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "$zip.sha256" -Value "$digest  $(Split-Path -Leaf $zip)" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TrafficMonitor-DarkUI-x64-full
+          path: dist/*
+          if-no-files-found: error
