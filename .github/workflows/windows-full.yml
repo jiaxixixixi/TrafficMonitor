@@ -38,7 +38,7 @@ jobs:
           }
           New-Item -ItemType Directory -Path package, dist | Out-Null
           Copy-Item "$output/TrafficMonitor.exe", "$output/*.dll" -Destination package
-          Copy-Item TrafficMonitor/skins, LICENSE, LICENSE_CN -Recurse -Destination package
+          Copy-Item LICENSE, LICENSE_CN -Destination package
           $hidPackage = Join-Path $env:RUNNER_TEMP 'HidSharp-2.1.0.zip'
           Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/hidsharp/2.1.0/hidsharp.2.1.0.nupkg' -OutFile $hidPackage
           if ((Get-FileHash -LiteralPath $hidPackage).Hash -ne '0B05B2A7367F85E0D61883387810A56B8CD33D707DF8BDFDF536157BFCCF7616') {

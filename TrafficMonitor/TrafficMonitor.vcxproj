@@ -810,7 +810,6 @@
     <ClInclude Include="ColorStatic.h" />
     <ClInclude Include="Common.h" />
     <ClInclude Include="CommonData.h" />
-    <ClInclude Include="CSkinPreviewView.h" />
     <ClInclude Include="DrawCommon.h" />
     <ClInclude Include="GeneralSettingsDlg.h" />
     <ClInclude Include="HistoryTrafficDlg.h" />
@@ -818,8 +817,6 @@
     <ClInclude Include="IniHelper.h" />
     <ClInclude Include="HistoryTrafficListCtrl.h" />
     <ClInclude Include="ListCtrlEx.h" />
-    <ClInclude Include="MainWndColorDlg.h" />
-    <ClInclude Include="MainWndSettingsDlg.h" />
     <ClInclude Include="MessageDlg.h" />
     <ClInclude Include="NetworkInfoDlg.h" />
     <ClInclude Include="Nullable.hpp" />
@@ -840,10 +837,6 @@
     <ClInclude Include="SetItemOrderDlg.h" />
     <ClInclude Include="SettingsHelper.h" />
     <ClInclude Include="SimpleXML.h" />
-    <ClInclude Include="SkinAutoAdaptSettingDlg.h" />
-    <ClInclude Include="SkinDlg.h" />
-    <ClInclude Include="SkinFile.h" />
-    <ClInclude Include="SkinManager.h" />
     <ClInclude Include="SpinEdit.h" />
     <ClInclude Include="StaticEx.h" />
     <ClInclude Include="stdafx.h" />
@@ -910,7 +903,6 @@
     <ClCompile Include="LinkStatic.cpp" />
     <ClCompile Include="ColorStatic.cpp" />
     <ClCompile Include="Common.cpp" />
-    <ClCompile Include="CSkinPreviewView.cpp" />
     <ClCompile Include="DrawCommon.cpp" />
     <ClCompile Include="GeneralSettingsDlg.cpp" />
     <ClCompile Include="HistoryTrafficDlg.cpp" />
@@ -918,8 +910,6 @@
     <ClCompile Include="IniHelper.cpp" />
     <ClCompile Include="HistoryTrafficListCtrl.cpp" />
     <ClCompile Include="ListCtrlEx.cpp" />
-    <ClCompile Include="MainWndColorDlg.cpp" />
-    <ClCompile Include="MainWndSettingsDlg.cpp" />
     <ClCompile Include="MessageDlg.cpp" />
     <ClCompile Include="NetworkInfoDlg.cpp" />
     <ClCompile Include="OptionsDlg.cpp" />
@@ -937,10 +927,6 @@
     <ClCompile Include="SetItemOrderDlg.cpp" />
     <ClCompile Include="SettingsHelper.cpp" />
     <ClCompile Include="SimpleXML.cpp" />
-    <ClCompile Include="SkinAutoAdaptSettingDlg.cpp" />
-    <ClCompile Include="SkinDlg.cpp" />
-    <ClCompile Include="SkinFile.cpp" />
-    <ClCompile Include="SkinManager.cpp" />
     <ClCompile Include="SpinEdit.cpp" />
     <ClCompile Include="StaticEx.cpp" />
     <ClCompile Include="stdafx.cpp">
@@ -1012,20 +998,13 @@
     <Image Include="res\menu_icon\close.ico" />
     <Image Include="res\menu_icon\connection.ico" />
     <Image Include="res\menu_icon\exit.ico" />
-    <Image Include="res\menu_icon\function.ico" />
     <Image Include="res\menu_icon\help.ico" />
     <Image Include="res\menu_icon\info.ico" />
     <Image Include="res\menu_icon\item.ico" />
-    <Image Include="res\menu_icon\lock.ico" />
-    <Image Include="res\menu_icon\main_window.ico" />
-    <Image Include="res\menu_icon\more.ico" />
-    <Image Include="res\menu_icon\mouse.ico" />
     <Image Include="res\menu_icon\notify.ico" />
-    <Image Include="res\menu_icon\pin.ico" />
     <Image Include="res\menu_icon\plugins.ico" />
     <Image Include="res\menu_icon\plugin_disabled.ico" />
     <Image Include="res\menu_icon\setting.ico" />
-    <Image Include="res\menu_icon\skn.ico" />
     <Image Include="res\menu_icon\statistics.ico" />
     <Image Include="res\menu_icon\taskbar_window.ico" />
     <Image Include="res\menu_icon\task_manager.ico" />

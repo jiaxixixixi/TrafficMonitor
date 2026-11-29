@@ -40,7 +40,6 @@ public:
     wstring m_config_path;
     wstring m_history_traffic_path;
     wstring m_log_path;
-    wstring m_skin_path;
     wstring m_system_dir;
     wstring m_config_dir;
 
@@ -68,7 +67,6 @@ public:
     bool m_module_dir_writable{ true };         //指示程序所在目录是否可写
 
     //选项设置数据
-    MainWndSettingData m_main_wnd_data;
     TaskBarSettingData m_taskbar_data;
     GeneralSettingData m_general_data;
     //其他设置数据
@@ -77,7 +75,6 @@ public:
     bool m_debug_log{};
     bool m_taksbar_transparent_color_enable{};
     bool m_last_light_mode{};
-    bool m_show_mouse_panetrate_tip{};  //是否显示开启“鼠标穿透”时的提示消息。
     bool m_show_dot_net_notinstalled_tip{};
 
     //bool m_is_windows10_fall_creator;
@@ -91,9 +88,7 @@ public:
     CStrTable m_str_table;
     CPluginUpdateHelper m_plugin_update;
 
-    CMenu m_main_menu;          //主窗口右键菜单
-    CMenu m_main_menu_plugin;   //右击主窗口插件区域的右键菜单
-    CMenu m_main_menu_plugin_sub_menu;
+    CMenu m_tray_menu;
     CMenu m_taskbar_menu;       //任务栏窗口右键菜单
     CMenu m_taskbar_menu_plugin;    //右击任务栏窗口插件区域的右键菜单
     CMenu m_taskbar_menu_plugin_sub_menu;
@@ -204,7 +199,7 @@ private:
     virtual int GetAPIVersion() override;
     virtual const wchar_t* GetVersion() override;
     double GetMonitorValue(MonitorItem item) override;
-    virtual const wchar_t* GetMonitorValueString(MonitorItem item, int is_main_window = false) override;
+    virtual const wchar_t* GetMonitorValueString(MonitorItem item, int legacy_main_window = false) override;
     virtual const wchar_t* GetStringRes(const wchar_t* key, const wchar_t* section) override;
 public:
     void ShowNotifyMessage(const wchar_t* strMsg) override;

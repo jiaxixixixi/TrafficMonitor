@@ -6,7 +6,6 @@
 #include "afxdialogex.h"
 #include "IniHelper.h"
 #include "TrafficMonitor.h"
-#include "TrafficMonitorDlg.h"
 
 // CBaseDialog 对话框
 std::map<CString, HWND> CBaseDialog::m_unique_hwnd;
@@ -57,16 +56,6 @@ HWND CBaseDialog::GetUniqueHandel(LPCTSTR dlg_name)
 const std::map<CString, HWND>& CBaseDialog::AllUniqueHandels()
 {
     return m_unique_hwnd;
-}
-
-bool CBaseDialog::IsAllDialogClosed()
-{
-    for (const auto& hwnd : m_unique_hwnd)
-    {
-        if (hwnd.second != nullptr)
-            return false;
-    }
-    return true;
 }
 
 void CBaseDialog::LoadConfig()
@@ -394,10 +383,6 @@ void CBaseDialog::OnDestroy()
     m_unique_hwnd[GetDialogName()] = NULL;
     SaveConfig();
 
-    //当所有对话框关闭时重新设置主窗口置顶
-    CTrafficMonitorDlg* pDlg = dynamic_cast<CTrafficMonitorDlg*>(theApp.m_pMainWnd);
-    if (pDlg != nullptr && IsAllDialogClosed())
-        pDlg->SetAlwaysOnTop();
 }
 
 

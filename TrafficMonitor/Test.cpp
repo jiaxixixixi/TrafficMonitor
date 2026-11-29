@@ -1,7 +1,6 @@
 ﻿#include "stdafx.h"
 #include "Test.h"
 #include "Common.h"
-#include "SkinFile.h"
 #include "TrafficMonitor.h"
 #include "IniHelper.h"
 #include "PluginUpdateHelper.h"
@@ -30,12 +29,6 @@ static void TestGetLicense()
     }
 }
 
-static void TestSkin()
-{
-    CSkinFile skin;
-    skin.Load(L"0默认皮肤");
-    int a = 0;
-}
 
 static void TestCrash()
 {
@@ -63,13 +56,6 @@ static void TestDate()
     int a = 0;
 }
 
-static void TestIni()
-{
-    CIniHelper ini(L"D:\\Temp\\config.ini");
-    ini.RemoveSection(L"skin_360悬浮窗dark");
-    ini.Save();
-    int a = 0;
-}
 
 static void TestPluginVersion()
 {
@@ -96,10 +82,8 @@ void CTest::Test()
 {
     //TestHttpQequest();
     //TestGetLicense();
-    //TestSkin();
     //TestCrash();
     //TestDate();
-    //TestIni();
     TestPluginVersion();
 }
 

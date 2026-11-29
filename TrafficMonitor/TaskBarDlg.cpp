@@ -321,7 +321,7 @@ void CTaskBarDlg::DrawDisplayItem(IDrawCommon& drawer, DisplayItem type, CRect r
     IDrawCommon::Alignment value_alignment{ theApp.m_taskbar_data.value_right_align ? IDrawCommon::Alignment::RIGHT : IDrawCommon::Alignment::LEFT };      //数值的对齐方式
     if (vertical)
         value_alignment = IDrawCommon::Alignment::CENTER;
-    CString str_value = CommonDisplayItem(type).GetItemValueText(false);
+    CString str_value = CommonDisplayItem(type).GetItemValueText();
     drawer.DrawWindowText(rect_value, str_value, text_color, value_alignment);
 }
 
@@ -811,7 +811,7 @@ void CTaskBarDlg::CalculateWindowSize()
             //标签宽度
             item_widths[*iter].label_width = m_pDC->GetTextExtent(theApp.m_taskbar_data.disp_str.GetConst(*iter).c_str()).cx;
             //数值宽度
-            CString sample_str = iter->GetItemValueSampleText(false);
+            CString sample_str = iter->GetItemValueSampleText();
             item_widths[*iter].value_width = m_pDC->GetTextExtent(sample_str).cx;
         }
     }
@@ -1204,7 +1204,6 @@ void CTaskBarDlg::OnInitMenu(CMenu* pMenu)
     CDialogEx::OnInitMenu(pMenu);
 
     // TODO: 在此处添加消息处理程序代码
-    pMenu->CheckMenuItem(ID_SHOW_MAIN_WND, MF_BYCOMMAND | (!theApp.m_cfg_data.m_hide_main_window ? MF_CHECKED : MF_UNCHECKED));
 
     pMenu->EnableMenuItem(ID_SELECT_ALL_CONNECTION, MF_BYCOMMAND | (theApp.m_general_data.show_all_interface ? MF_GRAYED : MF_ENABLED));
     pMenu->EnableMenuItem(ID_CHECK_UPDATE, MF_BYCOMMAND | (theApp.IsCheckingForUpdate() ? MF_GRAYED : MF_ENABLED));
@@ -1223,7 +1222,7 @@ void CTaskBarDlg::OnInitMenu(CMenu* pMenu)
         pMenu->SetDefaultItem(ID_SHOW_CPU_MEMORY2);
         break;
     case DoubleClickAction::OPTIONS:
-        pMenu->SetDefaultItem(ID_OPTIONS2);
+        pMenu->SetDefaultItem(ID_OPTIONS);
         break;
     case DoubleClickAction::TASK_MANAGER:
         pMenu->SetDefaultItem(ID_OPEN_TASK_MANAGER);
@@ -1244,7 +1243,7 @@ void CTaskBarDlg::OnInitMenu(CMenu* pMenu)
         }
     }
 
-    ::SendMessage(theApp.m_pMainWnd->GetSafeHwnd(), WM_TASKBAR_MENU_POPED_UP, 0, 0); //通知主窗口菜单已弹出
+    ::SendMessage(theApp.m_pMainWnd->GetSafeHwnd(), WM_TASKBAR_MENU_POPED_UP, 0, 0); //通知控制器菜单已弹出
 }
 
 BOOL CTaskBarDlg::PreTranslateMessage(MSG* pMsg)
@@ -1308,7 +1307,7 @@ void CTaskBarDlg::OnLButtonDblClk(UINT nFlags, CPoint point)
         PostMessage(WM_COMMAND, ID_SHOW_CPU_MEMORY2);       //切换显示CPU和内存利用率
         break;
     case DoubleClickAction::OPTIONS:
-        SendMessage(WM_COMMAND, ID_OPTIONS2);       //双击后弹出“选项设置”对话框
+        SendMessage(WM_COMMAND, ID_OPTIONS);       //双击后弹出“选项设置”对话框
         break;
     case DoubleClickAction::TASK_MANAGER:
         ShellExecuteW(NULL, _T("open"), (theApp.m_system_dir + L"\\Taskmgr.exe").c_str(), NULL, NULL, SW_NORMAL);       //打开任务管理器
@@ -1346,7 +1345,7 @@ BOOL CTaskBarDlg::OnCommand(WPARAM wParam, LPARAM lParam)
     if (uMsg == ID_SELECT_ALL_CONNECTION || uMsg == ID_SELETE_CONNECTION
         || (uMsg > ID_SELECT_ALL_CONNECTION && uMsg <= ID_SELETE_CONNECTION_MAX))
     {
-        ::SendMessage(theApp.m_pMainWnd->GetSafeHwnd(), WM_COMMAND, wParam, lParam);    //如果点击了“选择网络连接”子菜单项，将消息转发到主窗口
+        ::SendMessage(theApp.m_pMainWnd->GetSafeHwnd(), WM_COMMAND, wParam, lParam);    //如果点击了“选择网络连接”子菜单项，将消息转发到控制器
         return TRUE;
     }
 

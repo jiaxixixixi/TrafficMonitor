@@ -36,39 +36,6 @@ void CSettingsHelper::LoadFontData(const wchar_t* AppName, FontInfo& font, const
     font.strike_out = style[3];
 }
 
-void CSettingsHelper::LoadMainWndColors(const wchar_t* AppName, const wchar_t* KeyName, const std::set<CommonDisplayItem>& all_items, std::map<CommonDisplayItem, COLORREF>& text_colors, COLORREF default_color)
-{
-    CString default_str;
-    default_str.Format(_T("%d"), default_color);
-    wstring str{ default_str.GetString() };
-    _GetString(AppName, KeyName, str);
-    std::vector<wstring> split_result;
-    CCommon::StringSplit(str, L',', split_result);
-    size_t index = 0;
-    const std::set<CommonDisplayItem>& items{ all_items.empty() ? theApp.m_plugins.AllDisplayItemsWithPlugins() : all_items };
-    for (auto iter = items.begin(); iter != items.end(); ++iter)
-    {
-        if (index < split_result.size())
-            text_colors[*iter] = _wtoi(split_result[index].c_str());
-        else if (!split_result.empty())
-            text_colors[*iter] = _wtoi(split_result[0].c_str());
-        else
-            text_colors[*iter] = default_color;
-        index++;
-    }
-}
-
-void CSettingsHelper::SaveMainWndColors(const wchar_t* AppName, const wchar_t* KeyName, const std::map<CommonDisplayItem, COLORREF>& text_colors)
-{
-    CString str;
-    for (auto iter = text_colors.begin(); iter != text_colors.end(); ++iter)
-    {
-        CString tmp;
-        tmp.Format(_T("%d,"), iter->second);
-        str += tmp;
-    }
-    _WriteString(AppName, KeyName, wstring(str));
-}
 
 void CSettingsHelper::LoadTaskbarWndColors(const wchar_t* AppName, const wchar_t* KeyName, std::map<CommonDisplayItem, TaskbarItemColor>& text_colors, const wchar_t* default_str)
 {
@@ -116,15 +83,13 @@ void CSettingsHelper::SaveTaskbarWndColors(const wchar_t* AppName, const wchar_t
     _WriteString(AppName, KeyName, wstring(str));
 }
 
-void CSettingsHelper::LoadDisplayStr(const wchar_t* AppName, DispStrings& disp_str, bool is_main_window) const
+void CSettingsHelper::LoadDisplayStr(const wchar_t* AppName, DispStrings& disp_str) const
 {
     for (auto display_item : AllDisplayItems)
     {
-        std::wstring str{ CommonDisplayItem(display_item).DefaultString(is_main_window)};
-        bool exist = GetString(AppName, CommonDisplayItem(display_item).GetItemIniKeyName(), str);
-        //主窗口只读取配置文件中存在的项，任务栏窗口读取所有项
-        if (!is_main_window || exist)
-            disp_str.Get(display_item) = str;
+        std::wstring str{ CommonDisplayItem(display_item).DefaultString()};
+        GetString(AppName, CommonDisplayItem(display_item).GetItemIniKeyName(), str);
+        disp_str.Get(display_item) = str;
     }
 }
 
@@ -139,15 +104,13 @@ void CSettingsHelper::SaveDisplayStr(const wchar_t* AppName, const DispStrings& 
     }
 }
 
-void CSettingsHelper::LoadPluginDisplayStr(const wchar_t* AppName, DispStrings& disp_str, bool is_main_window)
+void CSettingsHelper::LoadPluginDisplayStr(const wchar_t* AppName, DispStrings& disp_str)
 {
     for (const auto& plugin : theApp.m_plugins.GetPluginItems())
     {
         std::wstring str{ plugin->GetItemLableText() };
-        bool exist = GetString(AppName, plugin->GetItemId(), str);
-        //主窗口只读取配置文件中存在的项，任务栏窗口读取所有项
-        if (!is_main_window || exist)
-            disp_str.Load(plugin->GetItemId(), str);
+        GetString(AppName, plugin->GetItemId(), str);
+        disp_str.Load(plugin->GetItemId(), str);
     }
 }
 

@@ -87,7 +87,7 @@ CString CommonDisplayItem::GetItemName() const
     return CString();
 }
 
-std::wstring CommonDisplayItem::DefaultString(bool is_main_window) const
+std::wstring CommonDisplayItem::DefaultString() const
 {
     std::wstring default_text;
     if (is_plugin)
@@ -100,16 +100,10 @@ std::wstring CommonDisplayItem::DefaultString(bool is_main_window) const
         switch (item_type)
         {
         case TDI_UP:
-            if (is_main_window)
-                default_text = CCommon::LoadText(IDS_UPLOAD_DISP, _T(": "));
-            else
-                default_text = _T("↑: ");
+            default_text = _T("↑: ");
             break;
         case TDI_DOWN:
-            if (is_main_window)
-                default_text = CCommon::LoadText(IDS_DOWNLOAD_DISP, _T(": "));
-            else
-                default_text = _T("↓: ");
+            default_text = _T("↓: ");
             break;
         case TDI_TOTAL_SPEED:
             default_text = _T("↑↓: ");
@@ -182,7 +176,7 @@ const wchar_t* CommonDisplayItem::GetItemIniKeyName() const
     }
 }
 
-CString CommonDisplayItem::GetItemValueText(bool is_main_window) const
+CString CommonDisplayItem::GetItemValueText() const
 {
     if (is_plugin)
     {
@@ -190,11 +184,7 @@ CString CommonDisplayItem::GetItemValueText(bool is_main_window) const
     }
     else
     {
-        const PublicSettingData* cfg_data{};
-        if (is_main_window)
-            cfg_data = &theApp.m_main_wnd_data;
-        else
-            cfg_data = &theApp.m_taskbar_data;
+        const TaskBarSettingData& config = theApp.m_taskbar_data;
         CString str_value;
         switch (item_type)
         {
@@ -203,18 +193,15 @@ CString CommonDisplayItem::GetItemValueText(bool is_main_window) const
         case TDI_DOWN:
         case TDI_TOTAL_SPEED:
         {
-            CString str_in_speed = CCommon::DataSizeToString(theApp.m_in_speed, *cfg_data);
-            CString str_out_speed = CCommon::DataSizeToString(theApp.m_out_speed, *cfg_data);
-            CString str_total_speed = CCommon::DataSizeToString(theApp.m_in_speed + theApp.m_out_speed, *cfg_data);
-            if (!cfg_data->hide_unit || cfg_data->speed_unit == SpeedUnit::AUTO)
+            CString str_in_speed = CCommon::DataSizeToString(theApp.m_in_speed, config);
+            CString str_out_speed = CCommon::DataSizeToString(theApp.m_out_speed, config);
+            CString str_total_speed = CCommon::DataSizeToString(theApp.m_in_speed + theApp.m_out_speed, config);
+            if (!config.hide_unit || config.speed_unit == SpeedUnit::AUTO)
             {
                 str_in_speed += _T("/s");
                 str_out_speed += _T("/s");
                 str_total_speed += _T("/s");
             }
-            //交换上传和下载位置
-            if (is_main_window && theApp.m_main_wnd_data.swap_up_down)
-                std::swap(str_in_speed, str_out_speed);
             if (item_type == TDI_UP)
                 str_value = str_out_speed;
             else if (item_type == TDI_DOWN)
@@ -225,44 +212,44 @@ CString CommonDisplayItem::GetItemValueText(bool is_main_window) const
             break;
         //CPU利用率
         case TDI_CPU:
-            str_value = CCommon::UsageToString(theApp.m_cpu_usage, *cfg_data);
+            str_value = CCommon::UsageToString(theApp.m_cpu_usage, config);
             break;
         //内存利用率
         case TDI_MEMORY:
-            if (cfg_data->memory_display == MemoryDisplay::MEMORY_USED)
-                str_value = CCommon::DataSizeToString(static_cast<unsigned long long>(theApp.m_used_memory) * 1024, cfg_data->separate_value_unit_with_space);
-            else if (cfg_data->memory_display == MemoryDisplay::MEMORY_AVAILABLE)
-                str_value = CCommon::DataSizeToString((static_cast<unsigned long long>(theApp.m_total_memory) - static_cast<unsigned long long>(theApp.m_used_memory)) * 1024, cfg_data->separate_value_unit_with_space);
+            if (config.memory_display == MemoryDisplay::MEMORY_USED)
+                str_value = CCommon::DataSizeToString(static_cast<unsigned long long>(theApp.m_used_memory) * 1024, config.separate_value_unit_with_space);
+            else if (config.memory_display == MemoryDisplay::MEMORY_AVAILABLE)
+                str_value = CCommon::DataSizeToString((static_cast<unsigned long long>(theApp.m_total_memory) - static_cast<unsigned long long>(theApp.m_used_memory)) * 1024, config.separate_value_unit_with_space);
             else
-                str_value = CCommon::UsageToString(theApp.m_memory_usage, *cfg_data);
+                str_value = CCommon::UsageToString(theApp.m_memory_usage, config);
             break;
         //显卡利用率
         case TDI_GPU_USAGE:
-            str_value = CCommon::UsageToString(theApp.m_gpu_usage, *cfg_data);
+            str_value = CCommon::UsageToString(theApp.m_gpu_usage, config);
             break;
         //硬盘利用率
         case TDI_HDD_USAGE:
-            str_value = CCommon::UsageToString(theApp.m_hdd_usage, *cfg_data);
+            str_value = CCommon::UsageToString(theApp.m_hdd_usage, config);
             break;
         //CPU温度
         case TDI_CPU_TEMP:
-            str_value = CCommon::TemperatureToString(theApp.m_cpu_temperature, *cfg_data);
+            str_value = CCommon::TemperatureToString(theApp.m_cpu_temperature, config);
             break;
         //显卡温度
         case TDI_GPU_TEMP:
-            str_value = CCommon::TemperatureToString(theApp.m_gpu_temperature, *cfg_data);
+            str_value = CCommon::TemperatureToString(theApp.m_gpu_temperature, config);
             break;
         //硬盘温度
         case TDI_HDD_TEMP:
-            str_value = CCommon::TemperatureToString(theApp.m_hdd_temperature, *cfg_data);
+            str_value = CCommon::TemperatureToString(theApp.m_hdd_temperature, config);
             break;
         //主板温度
         case TDI_MAIN_BOARD_TEMP:
-            str_value = CCommon::TemperatureToString(theApp.m_main_board_temperature, *cfg_data);
+            str_value = CCommon::TemperatureToString(theApp.m_main_board_temperature, config);
             break;
         //CPU频率
         case TDI_CPU_FREQ:
-            str_value = CCommon::FreqToString(theApp.m_cpu_freq, *cfg_data);
+            str_value = CCommon::FreqToString(theApp.m_cpu_freq, config);
             break;
         //总流量
         case TDI_TODAY_TRAFFIC:
@@ -275,49 +262,12 @@ CString CommonDisplayItem::GetItemValueText(bool is_main_window) const
     }
 }
 
-CString CommonDisplayItem::GetItemValueSampleText(bool is_main_window) const
+CString CommonDisplayItem::GetItemValueSampleText() const
 {
     if (is_plugin)
     {
         return plugin_item->GetItemValueSampleText();
     }
-    //主窗口（用于绘制预览图）
-    else if (is_main_window)
-    {
-        CString sample_str;
-        switch (item_type)
-        {
-        case TDI_UP:
-            sample_str = _T("88.8 KB/s");
-            break;
-        case TDI_DOWN:
-            sample_str = _T("88.9 KB/s");
-            break;
-        case TDI_TOTAL_SPEED:
-            sample_str = _T("90 KB/s");
-            break;
-        case TDI_TODAY_TRAFFIC:
-            sample_str = _T("100 MB");
-            break;
-        case TDI_CPU:
-            sample_str = _T("50 %");
-            break;
-        case TDI_MEMORY:
-            sample_str = _T("51 %");
-            break;
-        case TDI_CPU_TEMP: case TDI_GPU_TEMP: case TDI_HDD_TEMP: case TDI_MAIN_BOARD_TEMP:
-            sample_str = _T("40 °C");
-            break;
-        case TDI_CPU_FREQ:
-            sample_str = _T("1.0 GHz");
-            break;
-        default:
-            sample_str = _T("99");
-            break;
-        }
-        return sample_str;
-    }
-    //任务栏窗口（用于计算任务栏窗口宽度）
     else
     {
         CString sample_str;

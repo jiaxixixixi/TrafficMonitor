@@ -17,7 +17,7 @@ public:
 #endif
 
 private:
-    HWND m_handle{};        //正在运行的TrafficMonitor进程主窗口的句柄
+    HWND m_handle{};        //正在运行的 TrafficMonitor 后台控制器
 
 protected:
     virtual void DoDataExchange(CDataExchange* pDX);    // DDX/DDV 支持
@@ -28,6 +28,5 @@ public:
     virtual BOOL OnInitDialog();
     afx_msg void OnBnClickedExitInstButton();
     afx_msg void OnBnClickedOpenSettingsButton();
-    afx_msg void OnBnClickedShowHideMainWindowButton();
     afx_msg void OnBnClickedShowHideTaskbarWindowButton();
 };

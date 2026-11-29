@@ -283,9 +283,6 @@
     <ClInclude Include="stdafx.h">
       <Filter>源文件和头文件\stdafx</Filter>
     </ClInclude>
-    <ClInclude Include="MainWndSettingsDlg.h">
-      <Filter>源文件和头文件\对话框类\选项设置对话框</Filter>
-    </ClInclude>
     <ClInclude Include="TaskBarSettingsDlg.h">
       <Filter>源文件和头文件\对话框类\选项设置对话框</Filter>
     </ClInclude>
@@ -301,17 +298,11 @@
     <ClInclude Include="NetworkInfoDlg.h">
       <Filter>源文件和头文件\对话框类\NetworkInfoDlg</Filter>
     </ClInclude>
-    <ClInclude Include="SkinDlg.h">
-      <Filter>源文件和头文件\对话框类\SkinDlg</Filter>
-    </ClInclude>
     <ClInclude Include="IconSelectDlg.h">
       <Filter>源文件和头文件\对话框类\IconSelectDlg</Filter>
     </ClInclude>
     <ClInclude Include="PictureStatic.h">
       <Filter>源文件和头文件\派生的控件类\PictureStatic</Filter>
-    </ClInclude>
-    <ClInclude Include="CSkinPreviewView.h">
-      <Filter>源文件和头文件\对话框类\SkinDlg</Filter>
     </ClInclude>
     <ClInclude Include="Common.h">
       <Filter>源文件和头文件\公共的类\Common</Filter>
@@ -330,9 +321,6 @@
     </ClInclude>
     <ClInclude Include="IniHelper.h">
       <Filter>源文件和头文件\公共的类\IniHelper</Filter>
-    </ClInclude>
-    <ClInclude Include="MainWndColorDlg.h">
-      <Filter>源文件和头文件\对话框类\颜色设置对话框</Filter>
     </ClInclude>
     <ClInclude Include="LinkStatic.h">
       <Filter>源文件和头文件\派生的控件类\LinkStatic</Filter>
@@ -408,9 +396,6 @@
     </ClInclude>
     <ClInclude Include="ListCtrlEx.h">
       <Filter>源文件和头文件\派生的控件类\ListCtrlEx</Filter>
-    </ClInclude>
-    <ClInclude Include="SkinFile.h">
-      <Filter>源文件和头文件\公共的类\SkinFile</Filter>
     </ClInclude>
     <ClInclude Include="TinyXml2Helper.h">
       <Filter>源文件和头文件\公共的类\TinyXml2Helper</Filter>
@@ -508,9 +493,6 @@
     <ClInclude Include="WindowsWebExperienceDetector.h">
       <Filter>源文件和头文件\公共的类\WindowsWebExperienceDetector</Filter>
     </ClInclude>
-    <ClInclude Include="SkinAutoAdaptSettingDlg.h">
-      <Filter>源文件和头文件\对话框类\SkinDlg</Filter>
-    </ClInclude>
     <ClInclude Include="Win11TaskbarSettingDlg.h">
       <Filter>源文件和头文件\对话框类\选项设置对话框\Win11TaskbarSettingDlg</Filter>
     </ClInclude>
@@ -531,9 +513,6 @@
     </ClInclude>
     <ClInclude Include="TaskbarHelper.h">
       <Filter>源文件和头文件\TaskBarDlg</Filter>
-    </ClInclude>
-    <ClInclude Include="SkinManager.h">
-      <Filter>源文件和头文件\公共的类\SkinManager</Filter>
     </ClInclude>
     <ClInclude Include="SettingsHelper.h">
       <Filter>源文件和头文件\公共的类\IniHelper</Filter>
@@ -585,9 +564,6 @@
     <ClCompile Include="GeneralSettingsDlg.cpp">
       <Filter>源文件和头文件\对话框类\选项设置对话框</Filter>
     </ClCompile>
-    <ClCompile Include="MainWndSettingsDlg.cpp">
-      <Filter>源文件和头文件\对话框类\选项设置对话框</Filter>
-    </ClCompile>
     <ClCompile Include="TaskBarSettingsDlg.cpp">
       <Filter>源文件和头文件\对话框类\选项设置对话框</Filter>
     </ClCompile>
@@ -600,17 +576,11 @@
     <ClCompile Include="NetworkInfoDlg.cpp">
       <Filter>源文件和头文件\对话框类\NetworkInfoDlg</Filter>
     </ClCompile>
-    <ClCompile Include="SkinDlg.cpp">
-      <Filter>源文件和头文件\对话框类\SkinDlg</Filter>
-    </ClCompile>
     <ClCompile Include="IconSelectDlg.cpp">
       <Filter>源文件和头文件\对话框类\IconSelectDlg</Filter>
     </ClCompile>
     <ClCompile Include="PictureStatic.cpp">
       <Filter>源文件和头文件\派生的控件类\PictureStatic</Filter>
-    </ClCompile>
-    <ClCompile Include="CSkinPreviewView.cpp">
-      <Filter>源文件和头文件\对话框类\SkinDlg</Filter>
     </ClCompile>
     <ClCompile Include="Common.cpp">
       <Filter>源文件和头文件\公共的类\Common</Filter>
@@ -629,9 +599,6 @@
     </ClCompile>
     <ClCompile Include="IniHelper.cpp">
       <Filter>源文件和头文件\公共的类\IniHelper</Filter>
-    </ClCompile>
-    <ClCompile Include="MainWndColorDlg.cpp">
-      <Filter>源文件和头文件\对话框类\颜色设置对话框</Filter>
     </ClCompile>
     <ClCompile Include="LinkStatic.cpp">
       <Filter>源文件和头文件\派生的控件类\LinkStatic</Filter>
@@ -707,9 +674,6 @@
     </ClCompile>
     <ClCompile Include="ListCtrlEx.cpp">
       <Filter>源文件和头文件\派生的控件类\ListCtrlEx</Filter>
-    </ClCompile>
-    <ClCompile Include="SkinFile.cpp">
-      <Filter>源文件和头文件\公共的类\SkinFile</Filter>
     </ClCompile>
     <ClCompile Include="TinyXml2Helper.cpp">
       <Filter>源文件和头文件\公共的类\TinyXml2Helper</Filter>
@@ -792,9 +756,6 @@
     <ClCompile Include="WindowsWebExperienceDetector.cpp">
       <Filter>源文件和头文件\公共的类\WindowsWebExperienceDetector</Filter>
     </ClCompile>
-    <ClCompile Include="SkinAutoAdaptSettingDlg.cpp">
-      <Filter>源文件和头文件\对话框类\SkinDlg</Filter>
-    </ClCompile>
     <ClCompile Include="Win11TaskbarSettingDlg.cpp">
       <Filter>源文件和头文件\对话框类\选项设置对话框\Win11TaskbarSettingDlg</Filter>
     </ClCompile>
@@ -812,9 +773,6 @@
     </ClCompile>
     <ClCompile Include="TaskbarHelper.cpp">
       <Filter>源文件和头文件\TaskBarDlg</Filter>
-    </ClCompile>
-    <ClCompile Include="SkinManager.cpp">
-      <Filter>源文件和头文件\公共的类\SkinManager</Filter>
     </ClCompile>
     <ClCompile Include="SettingsHelper.cpp">
       <Filter>源文件和头文件\公共的类\IniHelper</Filter>
@@ -881,9 +839,6 @@
     <Image Include="res\menu_icon\exit.ico">
       <Filter>资源文件\icons</Filter>
     </Image>
-    <Image Include="res\menu_icon\function.ico">
-      <Filter>资源文件\icons</Filter>
-    </Image>
     <Image Include="res\menu_icon\help.ico">
       <Filter>资源文件\icons</Filter>
     </Image>
@@ -891,18 +846,6 @@
       <Filter>资源文件\icons</Filter>
     </Image>
     <Image Include="res\menu_icon\item.ico">
-      <Filter>资源文件\icons</Filter>
-    </Image>
-    <Image Include="res\menu_icon\lock.ico">
-      <Filter>资源文件\icons</Filter>
-    </Image>
-    <Image Include="res\menu_icon\main_window.ico">
-      <Filter>资源文件\icons</Filter>
-    </Image>
-    <Image Include="res\menu_icon\more.ico">
-      <Filter>资源文件\icons</Filter>
-    </Image>
-    <Image Include="res\menu_icon\mouse.ico">
       <Filter>资源文件\icons</Filter>
     </Image>
     <Image Include="res\menu_icon\notify.ico">
@@ -923,9 +866,6 @@
     <Image Include="res\notifyicon5.ico">
       <Filter>资源文件\icons</Filter>
     </Image>
-    <Image Include="res\menu_icon\pin.ico">
-      <Filter>资源文件\icons</Filter>
-    </Image>
     <Image Include="res\menu_icon\plugin_disabled.ico">
       <Filter>资源文件\icons</Filter>
     </Image>
@@ -933,9 +873,6 @@
       <Filter>资源文件\icons</Filter>
     </Image>
     <Image Include="res\menu_icon\setting.ico">
-      <Filter>资源文件\icons</Filter>
-    </Image>
-    <Image Include="res\menu_icon\skn.ico">
       <Filter>资源文件\icons</Filter>
     </Image>
     <Image Include="res\menu_icon\statistics.ico">

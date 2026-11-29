@@ -33,7 +33,7 @@
 
 # TrafficMonitor 简介
 
-Traffic Monitor是一款用于Windows平台的网速监控悬浮窗软件，可以显示当前网速、CPU及内存利用率，支持嵌入到任务栏显示，支持更换皮肤、历史流量统计等功能。
+TrafficMonitor 是一款 Windows 任务栏监控工具，可显示网速、CPU 和内存利用率，也支持硬件监控、插件和历史流量统计。
 
 # 相关链接：
 
@@ -71,7 +71,6 @@ TrafficMonitor提供了标准版和Lite版两种版本可用。标准版包含�
 | 硬盘利用率监控                | ✔      | ✔     |
 | 网络详细信息                  | ✔      | ✔      |
 | 插件系统                      | ✔      | ✔      |
-| 主窗口更换皮肤                | ✔      | ✔      |
 | 需要管理员权限                | 是     | 否     |
 
 注：从1.86版本开始，TrafficMonitor Lite版也提供了显卡和硬盘利用率监控功能，相比标准版仅少了温度监控功能。后续TrafficMonitor中的温度监控功能将不再维护，TrafficMonitor将不再提供标准版，仅提供Lite版。温度监控功能已经迁移到了[硬件监控插件](https://github.com/zhongyang219/TrafficMonitorPlugins/blob/main/download/plugin_download.md#%E7%A1%AC%E4%BB%B6%E7%9B%91%E6%8E%A7%E6%8F%92%E4%BB%B6)，如果需要使用温度监控功能，请下载硬件监控插件。
@@ -82,7 +81,6 @@ TrafficMonitor提供了标准版和Lite版两种版本可用。标准版包含�
 * 如果电脑有多个网卡，支持自动和手动选择网络连接
 * 查看网络详细信息
 * 支持嵌入到任务栏显示
-* 支持更换皮肤和自定义皮肤
 * 历史流量统计
 * 硬件信息监控
 * 插件系统
@@ -92,49 +90,19 @@ TrafficMonitor提供了标准版和Lite版两种版本可用。标准版包含�
 
 # 截图
 
-主悬浮窗：
-![](./Screenshots/main1.png)
-
-右键菜单：
-![](./Screenshots/main.png)
-
 任务栏窗口：
 
 ![](./Screenshots/taskbar.PNG)
 
-多彩皮肤：
-<img src="./Screenshots/skins.PNG" style="zoom:80%;" />
-
 # 如何使用
-程序启动后在会在屏幕中显示一个显示网速的悬浮窗。在悬浮窗上点击鼠标右键可以弹出右键菜单。
-
-TrafficMonitor支持将信息显示到任务栏。但是TrafficMonitor默认只显示主窗口（悬浮窗），如果需要让它嵌入到任务栏显示，请在右键菜单中选择“显示任务栏窗口”命令。
+首次安装后，TrafficMonitor 默认在任务栏显示。关闭任务栏显示后，可以通过通知区图标重新打开。
 
 任务栏窗口支持自定义显示项目，默认情况下只显示网速，如果需要显示CPU和内存利用率等其他信息，请在任务栏窗口右键菜单中选择“显示设置”，在弹出的“显示设置”对话框中勾选需要显示的项目，如下图所示：
 
 <img src="./Screenshots/taskbar_item_settings.png" style="zoom:80%;" />
 
-# 自定义皮肤
-<img src="./Screenshots/selecte_skin.png" style="zoom:80%;" />
-
-在主窗口或通知区图标右键菜单上选择“其他功能”——“更换皮肤”可以打开更换皮肤界面。[点击此处](https://github.com/zhongyang219/TrafficMonitorSkin/blob/master/皮肤下载.md)可以下载更多皮肤。用户还可以根据自己的需要编辑自己的皮肤。
-
-皮肤文件放在程序所在目录的`skins`目录下，每个皮肤被放到单独的文件夹下，文件夹的名称就是皮肤的名称。
-
-其中`background.bmp`和`background_l.bmp`是背景图片，`skin.ini`是皮肤的配置文件，可以通过`skin.ini`指定文本颜色、字体、皮肤作者、每个项目的大小和位置等信息。
-
-从1.80版本开始增加了xml格式的皮肤配置文件`skin.xml`，只有xml格式的皮肤配置文件才支持温度和显卡使用率显示。
-
-从1.85版本开始增加了对png格式背景图片的支持，你可以使用png格式来制作带透明背景的皮肤，背景图片的文件名为`background.png`和`background_l.png`。
-
-详细的皮肤制作教程请点击以下链接：
-
-[皮肤制作教程 · zhongyang219/TrafficMonitor Wiki (github.com)](https://github.com/zhongyang219/TrafficMonitor/wiki/皮肤制作教程)
-
 # 选项设置
-<img src="./Screenshots/option.jpg" style="zoom:80%;" />
-
-在右键菜单选择“选项...”可以进入选项设置。在选项设置对话框中，可以单独设置主窗口和任务栏窗口的文本颜色、字体、背景颜色、网速单位、显示的文本等。
+从任务栏或通知区右键菜单选择「选项」，可以调整任务栏的颜色、字体、网速单位和显示文本，以及常规设置。
 
 在“常规设置”选项卡中，可以设置是否在程序时自动检查更新，以及是否需要在开机是自动运行。可以设置在什么时候需要发出消息通知。
 
