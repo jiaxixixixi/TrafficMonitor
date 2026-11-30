@@ -93,9 +93,10 @@ protected:
 
     void DoMonitorAcquisition();    //获取一次监控信息
     static UINT MonitorThreadCallback(LPVOID dwUser);   //获取监控信息的线程函数
-    bool m_monitor_data_required{ false };          //线程中需要获取监控数据标志，当需要获取监控数据时置为true，获取到一次监控数据时置为false
-    bool m_is_thread_exit{ false }; //线程退出标志
-    CEvent m_threadExitEvent;       //用于通知主线程工作线程已退出
+    CEvent m_monitor_sample_requested; // Auto-reset. Consecutive ticks coalesce while sampling.
+    CEvent m_monitor_stop_requested{ FALSE, TRUE };
+    CEvent m_monitor_thread_exited;
+    bool m_monitor_thread_started{ false };
 public:
     void ExitMonitorThread();       //停止监控线程
 

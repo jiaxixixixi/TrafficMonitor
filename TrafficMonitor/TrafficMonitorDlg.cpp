@@ -664,8 +664,9 @@ BOOL CTrafficMonitorDlg::OnInitDialog()
     //设置1000毫秒触发的定时器
     SetTimer(MAIN_TIMER, 1000, NULL);
 
-    SetTimer(MONITOR_TIMER, theApp.m_general_data.monitor_time_span, NULL);
-    AfxBeginThread(MonitorThreadCallback, (LPVOID)this);
+    m_monitor_thread_started = AfxBeginThread(MonitorThreadCallback, this) != nullptr;
+    if (m_monitor_thread_started)
+        SetTimer(MONITOR_TIMER, theApp.m_general_data.monitor_time_span, NULL);
 
     //获取启动时的时间
     GetLocalTime(&m_start_time);
@@ -1081,46 +1082,34 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     m_monitor_time_cnt++;
 
     //发送监控信息更新消息
-    SendMessage(WM_MONITOR_INFO_UPDATED);
+    PostMessage(WM_MONITOR_INFO_UPDATED);
 }
 
 UINT CTrafficMonitorDlg::MonitorThreadCallback(LPVOID dwUser)
 {
-    CTrafficMonitorDlg* pThis = (CTrafficMonitorDlg*)dwUser;
-    while (true)
+    auto* dlg = static_cast<CTrafficMonitorDlg*>(dwUser);
+    const HANDLE events[] = { dlg->m_monitor_stop_requested, dlg->m_monitor_sample_requested };
+    // The stop event takes precedence over pending work.
+    while (::WaitForMultipleObjects(_countof(events), events, FALSE, INFINITE) == WAIT_OBJECT_0 + 1)
     {
-        //获取一次监控数据
-        if (pThis->m_monitor_data_required)
-        {
-            pThis->DoMonitorAcquisition();
-            //获取到监控数据后重置flag
-            pThis->m_monitor_data_required = false;
-        }
-        else
-        {
-            Sleep(10);
-        }
-
-        // 检查退出标志
-        if (pThis->m_is_thread_exit)
-        {
-            // 触发事件，通知主线程工作线程已退出
-            pThis->m_threadExitEvent.SetEvent();
-            return 0;
-        }
+        dlg->DoMonitorAcquisition();
+        // Preserve the existing cadence when a sample runs longer than its interval.
+        dlg->m_monitor_sample_requested.ResetEvent();
     }
-
+    dlg->m_monitor_thread_exited.SetEvent();
     return 0;
 }
 
 
 void CTrafficMonitorDlg::ExitMonitorThread()
 {
-    // 通知线程退出
-    m_is_thread_exit = true;
+    KillTimer(MONITOR_TIMER);
+    if (!m_monitor_thread_started)
+        return;
 
-    // 等待线程退出
-    ::WaitForSingleObject(m_threadExitEvent.m_hObject, 1000);
+    m_monitor_stop_requested.SetEvent();
+    ::WaitForSingleObject(m_monitor_thread_exited, 1000);
+    m_monitor_thread_started = false;
 }
 
 
@@ -1130,7 +1119,7 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
     if (nIDEvent == MONITOR_TIMER)
     {
         //通知线程获取监控数据
-        m_monitor_data_required = true;
+        m_monitor_sample_requested.SetEvent();
     }
 
     if (nIDEvent == MAIN_TIMER)
