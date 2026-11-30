@@ -189,9 +189,9 @@ namespace DarkUi
         const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_EXSTYLE);
         if (!(style & WS_EX_LAYERED))
             ::SetWindowLongPtrW(window, GWL_EXSTYLE, style | WS_EX_LAYERED);
-        const SIZE size{ width, height };
-        const POINT source{};
-        const BLENDFUNCTION blend{ AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+        SIZE size{ width, height };
+        POINT source{};
+        BLENDFUNCTION blend{ AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
         const bool painted = ::UpdateLayeredWindow(window, nullptr, nullptr, &size,
             memory.GetSafeHdc(), &source, 0, &blend, ULW_ALPHA) != FALSE;
         if (!painted)
