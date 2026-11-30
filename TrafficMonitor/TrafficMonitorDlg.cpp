@@ -1528,6 +1528,7 @@ LRESULT CTrafficMonitorDlg::OnNotifyIcon(WPARAM, LPARAM message)
     CPoint cursor;
     ::GetCursorPos(&cursor);
     SetForegroundWindow();
+    DarkUi::EnableNativeMenus(theApp.m_win_version.GetBuildNumber());
     menu->TrackPopupMenu(TPM_LEFTALIGN | TPM_RIGHTBUTTON, cursor.x, cursor.y, this);
     PostMessage(WM_NULL);
     return 0;

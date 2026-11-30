@@ -29,6 +29,18 @@ namespace DarkUi
             && !(contrast.dwFlags & HCF_HIGHCONTRASTON);
     }
 
+    inline bool SystemPrefersDark(int build)
+    {
+        if (!Enabled(build))
+            return false;
+        DWORD light = 1;
+        DWORD bytes = sizeof(light);
+        return ::RegGetValueW(HKEY_CURRENT_USER,
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+            L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &bytes) == ERROR_SUCCESS
+            && light == 0;
+    }
+
     inline HMODULE ThemeModule()
     {
         static const HMODULE module = ::GetModuleHandleW(L"uxtheme.dll");
@@ -37,19 +49,23 @@ namespace DarkUi
 
     inline void EnableNativeMenus(int build)
     {
-        if (!Enabled(build) || ThemeModule() == nullptr)
+        if (build < 18362 || ThemeModule() == nullptr)
             return;
 
         // Windows 10 1903 changed ordinal 135 from a BOOL argument to PreferredAppMode.
         // Keep native menu semantics and make the optional entry points a no-op if unavailable.
-        enum class AppMode { Default, AllowDark, ForceDark };
+        enum class AppMode { Default, AllowDark, ForceDark, ForceLight };
         using SetAppMode = AppMode (WINAPI*)(AppMode);
         using FlushMenuThemes = void (WINAPI*)();
         auto setMode = reinterpret_cast<SetAppMode>(::GetProcAddress(ThemeModule(), MAKEINTRESOURCEA(135)));
         auto flush = reinterpret_cast<FlushMenuThemes>(::GetProcAddress(ThemeModule(), MAKEINTRESOURCEA(136)));
-        if (setMode != nullptr)
+        const AppMode mode = !Enabled(build) ? AppMode::Default
+            : SystemPrefersDark(build) ? AppMode::ForceDark : AppMode::ForceLight;
+        static AppMode applied = AppMode::Default;
+        if (setMode != nullptr && mode != applied)
         {
-            setMode(AppMode::ForceDark);
+            applied = mode;
+            setMode(mode);
             if (flush != nullptr)
                 flush();
         }
@@ -395,16 +411,18 @@ namespace DarkUi
         return ::DefSubclassProc(window, message, wParam, lParam);
     }
 
-    inline void ThemeSettingsWindow(HWND window, bool root = false)
+    inline void ThemeSettingsWindow(HWND window, bool root, bool dark)
     {
         using AllowDarkForWindow = BOOL (WINAPI*)(HWND, BOOL);
         static const auto allowDark = ThemeModule() == nullptr ? nullptr : reinterpret_cast<AllowDarkForWindow>(
             ::GetProcAddress(ThemeModule(), MAKEINTRESOURCEA(133)));
         if (allowDark != nullptr)
-            allowDark(window, TRUE);
+            allowDark(window, dark);
 
         const bool combo = IsClass(window, L"ComboBox");
-        ::SetWindowTheme(window, combo || IsClass(window, L"Edit") ? L"DarkMode_CFD" : L"DarkMode_Explorer", nullptr);
+        ::SetWindowTheme(window, dark
+            ? (combo || IsClass(window, L"Edit") ? L"DarkMode_CFD" : L"DarkMode_Explorer")
+            : nullptr, nullptr);
         const auto style = ::GetWindowLongPtrW(window, GWL_STYLE);
         const bool tab = IsClass(window, WC_TABCONTROLW);
         const bool button = IsClass(window, L"Button") && (style & BS_TYPEMASK) != BS_OWNERDRAW
@@ -414,19 +432,22 @@ namespace DarkUi
         if (tab)
         {
             paint = SettingsPaint::Tab;
-            ::SetWindowLongPtrW(window, GWL_STYLE, style | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+            if (dark)
+                ::SetWindowLongPtrW(window, GWL_STYLE, style | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
         }
         else if (button)
             paint = SettingsPaint::Button;
         else if (dialog)
             paint = SettingsPaint::Dialog;
-        if (paint != SettingsPaint::Native || combo)
+        if (!dark)
+            ::RemoveWindowSubclass(window, SettingsSubclass, 1);
+        else if (paint != SettingsPaint::Native || combo)
             ::SetWindowSubclass(window, SettingsSubclass, 1, static_cast<DWORD_PTR>(paint));
         if (IsClass(window, WC_TREEVIEWW))
         {
-            TreeView_SetBkColor(window, Field);
-            TreeView_SetTextColor(window, Text);
-            TreeView_SetLineColor(window, Border);
+            TreeView_SetBkColor(window, dark ? Field : CLR_DEFAULT);
+            TreeView_SetTextColor(window, dark ? Text : CLR_DEFAULT);
+            TreeView_SetLineColor(window, dark ? Border : CLR_DEFAULT);
         }
         if (combo)
         {
@@ -435,35 +456,70 @@ namespace DarkUi
             if (::GetComboBoxInfo(window, &info) && info.hwndList != nullptr)
             {
                 if (allowDark != nullptr)
-                    allowDark(info.hwndList, TRUE);
-                ::SetWindowTheme(info.hwndList, L"DarkMode_Explorer", nullptr);
+                    allowDark(info.hwndList, dark);
+                ::SetWindowTheme(info.hwndList, dark ? L"DarkMode_Explorer" : nullptr, nullptr);
             }
         }
     }
 
-    inline BOOL CALLBACK ThemeSettingsChild(HWND window, LPARAM)
+    inline BOOL CALLBACK ThemeSettingsChild(HWND window, LPARAM dark)
     {
-        ThemeSettingsWindow(window);
+        ThemeSettingsWindow(window, false, dark != 0);
         return TRUE;
     }
 
-    inline void ApplyToSettings(HWND window, int build)
+    inline void ApplySettingsColors(HWND window, int build, BOOL dark)
     {
-        if (!Enabled(build))
-            return;
-
-        const BOOL dark = TRUE;
         // Attribute 20 is DWMWA_USE_IMMERSIVE_DARK_MODE in current SDKs.
         if (FAILED(::DwmSetWindowAttribute(window, 20, &dark, sizeof(dark))))
             ::DwmSetWindowAttribute(window, 19, &dark, sizeof(dark));
         if (build >= 22000)
         {
-            ::DwmSetWindowAttribute(window, 35, &Background, sizeof(Background)); // Caption color
-            ::DwmSetWindowAttribute(window, 36, &Text, sizeof(Text));             // Caption text color
+            constexpr COLORREF system_default = 0xffffffff;
+            const COLORREF caption = dark ? Background : system_default;
+            const COLORREF ink = dark ? Text : system_default;
+            ::DwmSetWindowAttribute(window, 35, &caption, sizeof(caption));
+            ::DwmSetWindowAttribute(window, 36, &ink, sizeof(ink));
         }
-        ThemeSettingsWindow(window, true);
-        ::EnumChildWindows(window, ThemeSettingsChild, 0);
+        ThemeSettingsWindow(window, true, dark != FALSE);
+        ::EnumChildWindows(window, ThemeSettingsChild, dark);
         ::RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+    }
+
+    inline void ApplyToSettings(HWND window, int build)
+    {
+        if (Enabled(build))
+            ApplySettingsColors(window, build, TRUE);
+    }
+
+    inline LRESULT CALLBACK AdaptiveSettingsSubclass(HWND window, UINT message, WPARAM wp, LPARAM lp,
+        UINT_PTR id, DWORD_PTR data)
+    {
+        if (message == WM_NCDESTROY)
+            ::RemoveWindowSubclass(window, AdaptiveSettingsSubclass, id);
+        if (message == WM_SETTINGCHANGE || message == WM_SYSCOLORCHANGE)
+        {
+            const int build = static_cast<int>(data >> 1);
+            const bool dark = SystemPrefersDark(build);
+            if (dark != ((data & 1) != 0))
+            {
+                ::SetWindowSubclass(window, AdaptiveSettingsSubclass, id,
+                    (static_cast<DWORD_PTR>(build) << 1) | dark);
+                ApplySettingsColors(window, build, dark);
+            }
+        }
+        return ::DefSubclassProc(window, message, wp, lp);
+    }
+
+    inline void ApplyAdaptiveSettings(HWND window, int build)
+    {
+        if (build < 18362)
+            return;
+        const bool dark = SystemPrefersDark(build);
+        ::SetWindowSubclass(window, AdaptiveSettingsSubclass, 2,
+            (static_cast<DWORD_PTR>(build) << 1) | dark);
+        if (dark)
+            ApplySettingsColors(window, build, TRUE);
     }
 
     class PluginSettingsTheme

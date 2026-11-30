@@ -91,7 +91,7 @@ BOOL COptionsDlg::OnInitDialog()
     if (m_tab_selected < 0 || m_tab_selected >= m_tab.GetItemCount())
         m_tab_selected = 0;
     m_tab.SetCurTab(m_tab_selected);
-    DarkUi::ApplyToSettings(GetSafeHwnd(), theApp.m_win_version.GetBuildNumber());
+    DarkUi::ApplyAdaptiveSettings(GetSafeHwnd(), theApp.m_win_version.GetBuildNumber());
 
     return TRUE;  // return TRUE unless you set the focus to a control
                   // 异常: OCX 属性页应返回 FALSE
