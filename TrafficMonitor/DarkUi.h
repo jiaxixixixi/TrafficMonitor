@@ -13,6 +13,7 @@ namespace DarkUi
 {
     inline constexpr COLORREF Background = RGB(32, 32, 32);
     inline constexpr COLORREF Field = RGB(43, 43, 43);
+    inline constexpr COLORREF TooltipBackground = RGB(51, 51, 51);
     inline constexpr COLORREF Hover = RGB(57, 57, 57);
     inline constexpr COLORREF Border = RGB(89, 89, 89);
     inline constexpr COLORREF Text = RGB(241, 241, 241);
@@ -69,7 +70,7 @@ namespace DarkUi
         // The tooltip ignores explicit colors while visual styles are active.
         if (SUCCEEDED(::SetWindowTheme(tooltip.GetSafeHwnd(), L"", L"")))
         {
-            tooltip.SetTipBkColor(Field);
+            tooltip.SetTipBkColor(TooltipBackground);
             tooltip.SetTipTextColor(Text);
         }
     }
