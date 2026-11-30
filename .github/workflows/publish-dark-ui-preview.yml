@@ -1,0 +1,50 @@
+name: Publish TrafficMonitor Dark UI preview
+
+on:
+  push:
+    branches: [release/1.8.6-taskbar-only.3]
+    paths: ['.github/workflows/publish-dark-ui-preview.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46348618315
+          name: TrafficMonitor-DarkUI-x64-full
+          path: dist
+      - name: Verify and publish the full x64 package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TM_SOURCE_COMMIT: 'fdfed39429342d7af2ffa4a6488a6a40786bc4dc'
+          TM_ZIP_SHA256: '86E18A5E2611031FD5FA205D571EBFB74331E1A658DBBCB5B58BACCF8A0DBE1B'
+          TM_RELEASE_TAG: '1.8.6-taskbar-only.3'
+        run: |
+          $zip = 'dist/TrafficMonitor-DarkUI-x64-full.zip'
+          $actualHash = (Get-FileHash -LiteralPath $zip).Hash
+          $listedHash = (Get-Content -LiteralPath "$zip.sha256" -Raw).Trim().Split(' ')[0]
+          if ($actualHash -ne $env:TM_ZIP_SHA256 -or $actualHash -ne $listedHash) {
+            throw 'The tested package checksum differs'
+          }
+          $notes = @"
+          Windows x64 完整版，包含硬件监控支持。
+
+          - 支持插件为自己的任务栏项目指定文字左对齐，继续使用主程序的原生绘制。
+          - AudioMonitor 1.2.13 可在插件设置中开启独立左对齐。
+          - ZIP 随附 SHA-256 校验文件。
+
+          构建提交：$env:TM_SOURCE_COMMIT
+          "@
+          Set-Content -LiteralPath release-notes.md -Value $notes -Encoding utf8
+          $releaseZip = 'dist/TrafficMonitor-TaskbarOnly-x64-full.zip'
+          Copy-Item -LiteralPath $zip -Destination $releaseZip
+          "$($actualHash.ToLowerInvariant())  TrafficMonitor-TaskbarOnly-x64-full.zip" | Set-Content -LiteralPath "$releaseZip.sha256" -Encoding ascii
+          gh release create $env:TM_RELEASE_TAG $releaseZip "$releaseZip.sha256" --repo $env:GITHUB_REPOSITORY --target $env:TM_SOURCE_COMMIT --prerelease --title 'TrafficMonitor 1.8.6 任务栏版 · 插件独立对齐（Windows x64）' --notes-file release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release publication failed' }
