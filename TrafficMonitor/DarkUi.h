@@ -96,7 +96,8 @@ namespace DarkUi
         if (width <= 0 || height <= 0)
             return;
         RECT previous{};
-        if (!dpi_changed && ::GetWindowRgnBox(window, &previous) != ERROR
+        // The native tooltip can reset an existing region to a rectangle when it opens.
+        if (!dpi_changed && ::GetWindowRgnBox(window, &previous) == COMPLEXREGION
             && previous.right - previous.left == width && previous.bottom - previous.top == height)
             return;
         const int diameter = Scale(window, 6) * 2;
