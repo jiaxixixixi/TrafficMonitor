@@ -194,15 +194,20 @@ vector<wstring> CIniHelper::GetAllAppName(const wstring& prefix) const
 {
     vector<wstring> list;
     size_t pos{};
-    while ((pos = m_ini_str.find(L"\n[" + prefix, pos)) != wstring::npos)
+    const wstring section_prefix = L"[" + prefix;
+    while (pos < m_ini_str.size())
     {
-        size_t end = m_ini_str.find(L']', pos + 1);
-        if (end != wstring::npos)
+        const size_t line_end = m_ini_str.find(L'\n', pos);
+        if (m_ini_str.compare(pos, section_prefix.size(), section_prefix) == 0)
         {
-            wstring tmp(m_ini_str.begin() + pos + prefix.size() + 2, m_ini_str.begin() + end);
-            list.push_back(std::move(tmp));
-            pos = end + 1;
+            const size_t name_start = pos + 1;
+            const size_t close = m_ini_str.find(L']', name_start);
+            if (close != wstring::npos && close < line_end)
+                list.push_back(m_ini_str.substr(name_start, close - name_start));
         }
+        if (line_end == wstring::npos)
+            break;
+        pos = line_end + 1;
     }
     return list;
 }
@@ -281,7 +286,8 @@ bool CIniHelper::Save()
     }
 
     file_stream << ini_str;
-    return true;
+    file_stream.close();
+    return !file_stream.fail();
 }
 
 void CIniHelper::UnEscapeString(wstring& str)
