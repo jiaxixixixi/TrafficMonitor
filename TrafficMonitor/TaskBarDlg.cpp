@@ -892,10 +892,11 @@ void CTaskBarDlg::CalculateWindowSize()
             int current_x = DPI(theApp.m_taskbar_data.item_space); // 初始 X 坐标为左侧空隙
             int item_space = DPI(theApp.m_taskbar_data.item_space);
 
-            //计算两个一组时上下区域的垂直位置
-            int item_height = m_window_height / 2;
-            int y_pos_up = -DPI(theApp.m_taskbar_data.vertical_margin) / 2;
-            int y_pos_down = y_pos_up + item_height + DPI(theApp.m_taskbar_data.vertical_margin);
+            // Reserve positive spacing inside the window and keep both rows the same height.
+            const int row_gap = DPI(std::clamp(theApp.m_taskbar_data.vertical_margin, -10, 10));
+            const int item_height = (m_window_height - (std::max)(row_gap, 0)) / 2;
+            const int y_pos_up = (std::max)(-row_gap, 0) / 2;
+            const int y_pos_down = y_pos_up + item_height + row_gap;
 
             int width0 = 0;
             int max_width0 = 0;
