@@ -40,7 +40,7 @@ protected:
     CToolTipCtrl m_toolTip;
     CComboBox2 m_unit_combo;
     CButton m_hide_unit_chk;
-    CSpinEdit m_font_size_edit{ true };
+    CSpinEdit m_font_size_edit;
     CComboBox2 m_double_click_combo;
     CComboBox2 m_digit_number_combo;
     CComboBox2 m_percentage_digits_combo;
@@ -125,5 +125,5 @@ public:
     afx_msg void OnBnClickedTaskbarWndInSecondaryDisplayCheck();
     afx_msg void OnCbnSelchangeDisplayToShowTaskbarWndCombo();
     afx_msg void OnBnClickedUsageGraphFollowSystemCheck();
-
+    afx_msg void OnEnChangeFontSizeEdit1();
 };

@@ -96,7 +96,7 @@ void DispStrings::Load(const std::wstring& plugin_id, const std::wstring& disp_s
 ///////////////////////////////////////////////////////////////////////////////////
 bool FontInfo::operator==(const FontInfo& a) const
 {
-    return name == a.name && size_tenths == a.size_tenths && bold == a.bold && italic == a.italic
+    return name == a.name && size == a.size && bold == a.bold && italic == a.italic
         && underline == a.underline && strike_out == a.strike_out;
 }
 

@@ -274,6 +274,7 @@ BEGIN_MESSAGE_MAP(CTaskBarSettingsDlg, CTabDlg)
     ON_BN_CLICKED(IDC_TASKBAR_WND_IN_SECONDARY_DISPLAY_CHECK, &CTaskBarSettingsDlg::OnBnClickedTaskbarWndInSecondaryDisplayCheck)
     ON_CBN_SELCHANGE(IDC_DISPLAY_TO_SHOW_TASKBAR_WND_COMBO, &CTaskBarSettingsDlg::OnCbnSelchangeDisplayToShowTaskbarWndCombo)
     ON_BN_CLICKED(IDC_USAGE_GRAPH_FOLLOW_SYSTEM_CHECK, &CTaskBarSettingsDlg::OnBnClickedUsageGraphFollowSystemCheck)
+    ON_EN_CHANGE(IDC_FONT_SIZE_EDIT1, &CTaskBarSettingsDlg::OnEnChangeFontSizeEdit1)
 END_MESSAGE_MAP()
 
 
@@ -290,8 +291,11 @@ BOOL CTaskBarSettingsDlg::OnInitDialog()
 
     //初始化各控件状态
     SetDlgItemText(IDC_FONT_NAME_EDIT1, m_data.font.name);
-    m_font_size_edit.SetRange(MIN_FONT_SIZE * 10, MAX_FONT_SIZE * 10);
-    m_font_size_edit.SetValue(m_data.font.size_tenths);
+    //wchar_t buff[16];
+    //swprintf_s(buff, L"%d", m_data.font_size);
+    //SetDlgItemText(IDC_FONT_SIZE_EDIT1, buff);
+    m_font_size_edit.SetRange(5, 72);
+    m_font_size_edit.SetValue(m_data.font.size);
 
     //SetDlgItemText(IDC_UPLOAD_EDIT1, m_data.disp_str.Get(TDI_UP).c_str());
     //SetDlgItemText(IDC_DOWNLOAD_EDIT1, m_data.disp_str.Get(TDI_DOWN).c_str());
@@ -472,10 +476,7 @@ void CTaskBarSettingsDlg::OnBnClickedSetFontButton1()
 {
     // TODO: 在此添加控件通知处理程序代码
     LOGFONT lf{};
-    const int entered_size = m_font_size_edit.GetValue();
-    const int current_size = entered_size >= MIN_FONT_SIZE * 10 && entered_size <= MAX_FONT_SIZE * 10
-        ? entered_size : m_data.font.size_tenths;
-    lf.lfHeight = FontSizeTenthsToLfHeight(current_size);
+    lf.lfHeight = FontSizeToLfHeight(m_data.font.size);
     lf.lfWeight = (m_data.font.bold ? FW_BOLD : FW_NORMAL);
     lf.lfItalic = m_data.font.italic;
     lf.lfUnderline = m_data.font.underline;
@@ -485,21 +486,21 @@ void CTaskBarSettingsDlg::OnBnClickedSetFontButton1()
     CCommon::WStringCopy(lf.lfFaceName, 32, m_data.font.name.GetString());
     CCommon::NormalizeFont(lf);
     CFontDialog fontDlg(&lf);   //构造字体对话框，初始选择字体为之前字体
-    fontDlg.m_cf.nSizeMin = MIN_FONT_SIZE;
-    fontDlg.m_cf.nSizeMax = MAX_FONT_SIZE;
-    fontDlg.m_cf.Flags |= CF_NOVERTFONTS | CF_LIMITSIZE;   //过滤掉以 "@" 开头的竖排字体
+    fontDlg.m_cf.Flags |= CF_NOVERTFONTS;   //过滤掉以 "@" 开头的竖排字体
     if (IDOK == fontDlg.DoModal())     // 显示字体对话框
     {
         //获取字体信息
         m_data.font.name = fontDlg.GetFaceName();
-        m_data.font.size_tenths = fontDlg.GetSize();
+        m_data.font.size = fontDlg.GetSize() / 10;
         m_data.font.bold = (fontDlg.IsBold() != FALSE);
         m_data.font.italic = (fontDlg.IsItalic() != FALSE);
         m_data.font.underline = (fontDlg.IsUnderline() != FALSE);
         m_data.font.strike_out = (fontDlg.IsStrikeOut() != FALSE);
         //将字体信息显示出来
         SetDlgItemText(IDC_FONT_NAME_EDIT1, m_data.font.name);
-        m_font_size_edit.SetValue(m_data.font.size_tenths);
+        wchar_t buff[16];
+        swprintf_s(buff, L"%d", m_data.font.size);
+        SetDlgItemText(IDC_FONT_SIZE_EDIT1, buff);
     }
 }
 
@@ -557,17 +558,17 @@ void CTaskBarSettingsDlg::OnOK()
 {
     // TODO: 在此添加专用代码和/或调用基类
     //获取字体设置
-    const int size_tenths = m_font_size_edit.GetValue();
-    if (size_tenths > MAX_FONT_SIZE * 10 || size_tenths < MIN_FONT_SIZE * 10)
+    int font_size;
+    font_size = m_font_size_edit.GetValue();
+    if (font_size > MAX_FONT_SIZE || font_size < MIN_FONT_SIZE)
     {
         CString info;
         info.Format(CCommon::LoadText(IDS_FONT_SIZE_WARNING), MIN_FONT_SIZE, MAX_FONT_SIZE);
         MessageBox(info, NULL, MB_OK | MB_ICONWARNING);
-        m_font_size_edit.SetValue(m_data.font.size_tenths);
     }
     else
     {
-        m_data.font.size_tenths = size_tenths;
+        m_data.font.size = font_size;
     }
     GetDlgItemText(IDC_FONT_NAME_EDIT1, m_data.font.name);
 
@@ -999,3 +1000,8 @@ void CTaskBarSettingsDlg::OnBnClickedUsageGraphFollowSystemCheck()
     DrawStaticColor();
 }
 
+
+void CTaskBarSettingsDlg::OnEnChangeFontSizeEdit1()
+{
+    m_data.font.size = m_font_size_edit.GetValue();
+}

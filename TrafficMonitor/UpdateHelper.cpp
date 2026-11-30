@@ -10,7 +10,7 @@
 
 namespace
 {
-    constexpr char CurrentRelease[] = "1.8.6-taskbar-only.14";
+    constexpr char CurrentRelease[] = "1.8.6-taskbar-only.13";
     constexpr wchar_t ReleaseFeed[] = L"https://github.com/jiaxixixixi/TrafficMonitor/releases.atom";
     constexpr std::string_view ReleasePage = "https://github.com/jiaxixixixi/TrafficMonitor/releases/tag/";
     constexpr std::string_view ChannelSeparator = "-taskbar-only.";

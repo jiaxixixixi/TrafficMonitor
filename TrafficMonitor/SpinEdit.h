@@ -10,7 +10,7 @@ class CSpinEdit : public CEdit
     DECLARE_DYNAMIC(CSpinEdit)
 
 public:
-    explicit CSpinEdit(bool tenths = false);
+    CSpinEdit();
     virtual ~CSpinEdit();
 
     void SetRange(short lower, short upper, short step = 1);        // 设置文本框中的数值范围
@@ -21,8 +21,6 @@ public:
 protected:
     CSpinButtonCtrl m_spin;                         //微调按钮控件
     int m_step{ 1 };
-    const bool m_tenths;
-    int m_last_value{};
     int m_spin_width{};
     bool m_mouse_wheel_enable{ true };
 
