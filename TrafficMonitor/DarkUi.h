@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+#include <new>
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <uxtheme.h>
@@ -86,46 +88,155 @@ namespace DarkUi
         ::SendMessageW(window, TTM_SETMARGIN, 0, reinterpret_cast<LPARAM>(&margins));
     }
 
-    inline void RoundTooltip(HWND window, bool dpi_changed = false)
+    inline BYTE TooltipCoverage(int x, int y, int width, int height, int radius)
+    {
+        const int edge_x = (std::min)(x, width - 1 - x);
+        const int edge_y = (std::min)(y, height - 1 - y);
+        if (edge_x >= radius || edge_y >= radius)
+            return 255;
+
+        // Sample the corner on a 4x4 grid, using integer subpixel coordinates.
+        int covered = 0;
+        const int limit = radius * 8;
+        for (int dy = 1; dy < 8; dy += 2)
+        {
+            for (int dx = 1; dx < 8; dx += 2)
+            {
+                const int ox = limit - (edge_x * 8 + dx);
+                const int oy = limit - (edge_y * 8 + dy);
+                if (ox * ox + oy * oy <= limit * limit)
+                    ++covered;
+            }
+        }
+        return static_cast<BYTE>((covered * 255 + 8) / 16);
+    }
+
+    inline bool PaintSmoothTooltip(HWND window, const CString& text)
     {
         RECT bounds{};
-        if (!::GetWindowRect(window, &bounds))
-            return;
+        RECT client{};
+        POINT origin{};
+        if (text.IsEmpty() || !::GetWindowRect(window, &bounds) || !::GetClientRect(window, &client)
+            || !::ClientToScreen(window, &origin))
+            return false;
         const int width = bounds.right - bounds.left;
         const int height = bounds.bottom - bounds.top;
-        if (width <= 0 || height <= 0)
-            return;
-        RECT previous{};
-        // The native tooltip can reset an existing region to a rectangle when it opens.
-        if (!dpi_changed && ::GetWindowRgnBox(window, &previous) == COMPLEXREGION
-            && previous.right - previous.left == width && previous.bottom - previous.top == height)
-            return;
-        const int diameter = Scale(window, 6) * 2;
-        const HRGN region = ::CreateRoundRectRgn(0, 0, width, height, diameter, diameter);
-        // A successful call transfers ownership of the region to Windows.
-        if (region != nullptr && !::SetWindowRgn(window, region, ::IsWindowVisible(window)))
-            ::DeleteObject(region);
+        if (width < 2 || height < 2 || client.right == 0 || client.bottom == 0)
+            return false;
+
+        CDC memory;
+        if (!memory.CreateCompatibleDC(nullptr))
+            return false;
+        BITMAPINFO bitmap_info{};
+        bitmap_info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bitmap_info.bmiHeader.biWidth = width;
+        bitmap_info.bmiHeader.biHeight = -height;
+        bitmap_info.bmiHeader.biPlanes = 1;
+        bitmap_info.bmiHeader.biBitCount = 32;
+        bitmap_info.bmiHeader.biCompression = BI_RGB;
+        void* bits{};
+        const HBITMAP dib = ::CreateDIBSection(memory.GetSafeHdc(), &bitmap_info,
+            DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (dib == nullptr)
+            return false;
+
+        CBitmap bitmap;
+        bitmap.Attach(dib);
+        CBitmap* previous = memory.SelectObject(&bitmap);
+        if (previous == nullptr)
+            return false;
+        const HDC dc = memory.GetSafeHdc();
+        const RECT surface{ 0, 0, width, height };
+        const CBrush background(TooltipBackground);
+        ::FillRect(dc, &surface, static_cast<HBRUSH>(background.GetSafeHandle()));
+
+        RECT margins{};
+        ::SendMessageW(window, TTM_GETMARGIN, 0, reinterpret_cast<LPARAM>(&margins));
+        ::OffsetRect(&client, origin.x - bounds.left, origin.y - bounds.top);
+        client.left += margins.left;
+        client.top += margins.top;
+        client.right -= margins.right;
+        client.bottom -= margins.bottom;
+        const auto font = reinterpret_cast<HFONT>(::SendMessageW(window, WM_GETFONT, 0, 0));
+        const auto previous_font = ::SelectObject(dc, font != nullptr ? font : ::GetStockObject(DEFAULT_GUI_FONT));
+        ::SetBkMode(dc, TRANSPARENT);
+        ::SetTextColor(dc, Text);
+        ::DrawTextW(dc, text.GetString(), text.GetLength(), &client,
+            DT_NOPREFIX | DT_WORDBREAK | DT_EXPANDTABS);
+        if (previous_font != nullptr)
+            ::SelectObject(dc, previous_font);
+        ::GdiFlush();
+
+        auto* pixels = static_cast<DWORD*>(bits);
+        const int radius = (std::min)({ Scale(window, 6), width / 2, height / 2 });
+        for (int y = 0; y < height; ++y)
+        {
+            for (int x = 0; x < width; ++x)
+            {
+                DWORD& pixel = pixels[static_cast<size_t>(y) * width + x];
+                const DWORD alpha = TooltipCoverage(x, y, width, height, radius);
+                if (alpha == 255)
+                    pixel |= 0xff000000;
+                else
+                {
+                    const DWORD red = ((pixel >> 16) & 0xff) * alpha / 255;
+                    const DWORD green = ((pixel >> 8) & 0xff) * alpha / 255;
+                    const DWORD blue = (pixel & 0xff) * alpha / 255;
+                    pixel = (alpha << 24) | (red << 16) | (green << 8) | blue;
+                }
+            }
+        }
+        const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_EXSTYLE);
+        if (!(style & WS_EX_LAYERED))
+            ::SetWindowLongPtrW(window, GWL_EXSTYLE, style | WS_EX_LAYERED);
+        const SIZE size{ width, height };
+        const POINT source{};
+        const BLENDFUNCTION blend{ AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+        const bool painted = ::UpdateLayeredWindow(window, nullptr, nullptr, &size,
+            memory.GetSafeHdc(), &source, 0, &blend, ULW_ALPHA) != FALSE;
+        if (!painted)
+            ::SetWindowLongPtrW(window, GWL_EXSTYLE, style & ~WS_EX_LAYERED);
+        memory.SelectObject(previous);
+        return painted;
     }
 
     inline LRESULT CALLBACK TooltipSubclass(HWND window, UINT message, WPARAM wp, LPARAM lp,
-        UINT_PTR id, DWORD_PTR)
+        UINT_PTR id, DWORD_PTR data)
     {
+        auto* text = reinterpret_cast<CString*>(data);
         if (message == WM_NCDESTROY)
+        {
             ::RemoveWindowSubclass(window, TooltipSubclass, id);
+            delete text;
+            return ::DefSubclassProc(window, message, wp, lp);
+        }
+        if (message == TTM_UPDATETIPTEXTW)
+        {
+            const auto* tool = reinterpret_cast<const TTTOOLINFOW*>(lp);
+            if (tool != nullptr && tool->lpszText != LPSTR_TEXTCALLBACKW && !IS_INTRESOURCE(tool->lpszText))
+                *text = tool->lpszText;
+            else
+                text->Empty();
+        }
         if (message == WM_PAINT)
-            RoundTooltip(window);
+        {
+            if (PaintSmoothTooltip(window, *text))
+            {
+                ::ValidateRect(window, nullptr);
+                return 0;
+            }
+            const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_EXSTYLE);
+            if (style & WS_EX_LAYERED)
+                ::SetWindowLongPtrW(window, GWL_EXSTYLE, style & ~WS_EX_LAYERED);
+        }
         const LRESULT result = ::DefSubclassProc(window, message, wp, lp);
         if (message == WM_DPICHANGED)
-        {
             SetTooltipMargins(window);
-            RoundTooltip(window, true);
-        }
-        else if (message == WM_WINDOWPOSCHANGED)
-        {
-            const auto* position = reinterpret_cast<const WINDOWPOS*>(lp);
-            if (!(position->flags & SWP_NOSIZE) || (position->flags & SWP_SHOWWINDOW))
-                RoundTooltip(window);
-        }
+        if (message == WM_DPICHANGED
+            || (message == TTM_UPDATETIPTEXTW && ::IsWindowVisible(window))
+            || (message == WM_WINDOWPOSCHANGED
+                && (reinterpret_cast<const WINDOWPOS*>(lp)->flags & SWP_SHOWWINDOW)))
+            ::InvalidateRect(window, nullptr, FALSE);
         return result;
     }
 
@@ -140,10 +251,12 @@ namespace DarkUi
         {
             tooltip.SetTipBkColor(TooltipBackground);
             tooltip.SetTipTextColor(Text);
-            if (::SetWindowSubclass(window, TooltipSubclass, 1, 0))
+            std::unique_ptr<CString> text(new (std::nothrow) CString);
+            if (text && ::SetWindowSubclass(window, TooltipSubclass, 1, reinterpret_cast<DWORD_PTR>(text.get())))
             {
+                text.release();
+                tooltip.ModifyStyle(0, TTS_NOANIMATE | TTS_NOFADE);
                 SetTooltipMargins(window);
-                RoundTooltip(window);
             }
         }
     }
