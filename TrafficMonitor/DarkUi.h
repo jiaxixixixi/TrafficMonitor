@@ -62,19 +62,6 @@ namespace DarkUi
         return static_cast<HBRUSH>((field ? fieldBrush : dialogBrush).GetSafeHandle());
     }
 
-    inline void ApplyToTooltip(CToolTipCtrl& tooltip, int build)
-    {
-        if (!Enabled(build))
-            return;
-
-        // The tooltip ignores explicit colors while visual styles are active.
-        if (SUCCEEDED(::SetWindowTheme(tooltip.GetSafeHwnd(), L"", L"")))
-        {
-            tooltip.SetTipBkColor(TooltipBackground);
-            tooltip.SetTipTextColor(Text);
-        }
-    }
-
     inline bool IsClass(HWND window, const wchar_t* name)
     {
         wchar_t actual[128]{};
@@ -89,6 +76,62 @@ namespace DarkUi
             ::GetProcAddress(::GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
         const UINT dpi = getDpi == nullptr ? 96 : getDpi(window);
         return ::MulDiv(size, dpi == 0 ? 96 : dpi, 96);
+    }
+
+    inline void SetTooltipMargins(HWND window)
+    {
+        const int horizontal = Scale(window, 7);
+        const int vertical = Scale(window, 5);
+        const RECT margins{ horizontal, vertical, horizontal, vertical };
+        ::SendMessageW(window, TTM_SETMARGIN, 0, reinterpret_cast<LPARAM>(&margins));
+    }
+
+    inline void RoundTooltip(HWND window)
+    {
+        RECT bounds{};
+        if (!::GetWindowRect(window, &bounds))
+            return;
+        const int width = bounds.right - bounds.left;
+        const int height = bounds.bottom - bounds.top;
+        if (width <= 0 || height <= 0)
+            return;
+        const int diameter = Scale(window, 6) * 2;
+        const HRGN region = ::CreateRoundRectRgn(0, 0, width, height, diameter, diameter);
+        // A successful call transfers ownership of the region to Windows.
+        if (region != nullptr && !::SetWindowRgn(window, region, ::IsWindowVisible(window)))
+            ::DeleteObject(region);
+    }
+
+    inline LRESULT CALLBACK TooltipSubclass(HWND window, UINT message, WPARAM wp, LPARAM lp,
+        UINT_PTR id, DWORD_PTR)
+    {
+        if (message == WM_NCDESTROY)
+            ::RemoveWindowSubclass(window, TooltipSubclass, id);
+        const LRESULT result = ::DefSubclassProc(window, message, wp, lp);
+        if (message == WM_DPICHANGED)
+            SetTooltipMargins(window);
+        if (message == WM_SIZE || message == WM_DPICHANGED)
+            RoundTooltip(window);
+        return result;
+    }
+
+    inline void ApplyToTooltip(CToolTipCtrl& tooltip, int build)
+    {
+        if (!Enabled(build))
+            return;
+
+        const HWND window = tooltip.GetSafeHwnd();
+        // The tooltip ignores explicit colors while visual styles are active.
+        if (SUCCEEDED(::SetWindowTheme(window, L"", L"")))
+        {
+            tooltip.SetTipBkColor(TooltipBackground);
+            tooltip.SetTipTextColor(Text);
+            if (::SetWindowSubclass(window, TooltipSubclass, 1, 0))
+            {
+                SetTooltipMargins(window);
+                RoundTooltip(window);
+            }
+        }
     }
 
     inline void PaintTabs(HWND window, HDC dc, const RECT& bounds)
