@@ -9,7 +9,8 @@
 
 IMPLEMENT_DYNAMIC(CSpinEdit, CEdit)
 
-CSpinEdit::CSpinEdit()
+CSpinEdit::CSpinEdit(bool tenths)
+    : m_tenths(tenths)
 {
 
 }
@@ -28,16 +29,44 @@ void CSpinEdit::SetRange(short lower, short upper, short step)
 void CSpinEdit::SetValue(int value)
 {
     ASSERT(m_step != 0);    // 应当先设置Range
-    if (m_spin.GetSafeHwnd() != NULL)
-        m_spin.SetPos(value);
+    if (m_spin.GetSafeHwnd() == NULL)
+        return;
+    if (m_tenths)
+    {
+        int lower{}, upper{};
+        m_spin.GetRange32(lower, upper);
+        value = std::clamp(value, lower, upper);
+        m_last_value = value;
+        m_spin.SetPos32(value);
+        CString text;
+        if (value % 10 == 0)
+            text.Format(L"%d", value / 10);
+        else
+            text.Format(L"%d.%d", value / 10, value % 10);
+        SetWindowTextW(text);
+        return;
+    }
+    m_spin.SetPos(value);
 }
 
 int CSpinEdit::GetValue()
 {
-    if (m_spin.GetSafeHwnd() != NULL)
-        return m_spin.GetPos32();
-    else
+    if (m_spin.GetSafeHwnd() == NULL)
         return 0;
+    if (!m_tenths)
+        return m_spin.GetPos32();
+
+    CString text;
+    GetWindowTextW(text);
+    text.Trim();
+    text.Replace(L',', L'.');
+    const int separator = text.Find(L'.');
+    const CString whole = separator < 0 ? text : text.Left(separator);
+    const CString fraction = separator < 0 ? CString() : text.Mid(separator + 1);
+    if (whole.IsEmpty() || whole.GetLength() > 2 || fraction.GetLength() > 1
+        || whole.SpanIncluding(L"0123456789") != whole || fraction.SpanIncluding(L"0123456789") != fraction)
+        return 0;
+    return _wtoi(whole) * 10 + _wtoi(fraction);
 }
 
 
@@ -65,8 +94,9 @@ void CSpinEdit::PreSubclassWindow()
 
     // 要求文本左对齐，右侧会被spin控件覆盖
     // WS_CLIPCHILDREN在绘制中排除子窗口区域，避免重叠的控件绘制闪烁
-    ModifyStyle(ES_CENTER | ES_RIGHT, ES_LEFT | WS_CLIPCHILDREN);
-    m_spin.Create(WS_CHILD | WS_VISIBLE | UDS_ARROWKEYS | UDS_HOTTRACK | UDS_SETBUDDYINT, CRect(), this, SPIN_ID);
+    ModifyStyle(ES_CENTER | ES_RIGHT | (m_tenths ? ES_NUMBER : 0), ES_LEFT | WS_CLIPCHILDREN);
+    const DWORD spin_style = WS_CHILD | WS_VISIBLE | UDS_ARROWKEYS | UDS_HOTTRACK;
+    m_spin.Create(spin_style | (m_tenths ? 0 : UDS_SETBUDDYINT), CRect(), this, SPIN_ID);
     // 获取spin控件宽度
     CRect rect;
     m_spin.GetWindowRect(&rect);
@@ -112,6 +142,8 @@ void CSpinEdit::OnDeltaposSpin(NMHDR* pNMHDR, LRESULT* pResult)
     LPNMUPDOWN pNMUpDown = reinterpret_cast<LPNMUPDOWN>(pNMHDR);
 
     int value = GetValue();
+    if (m_tenths && value == 0)
+        value = m_last_value;
     value += pNMUpDown->iDelta * m_step;
     value /= m_step;
     value *= m_step;
@@ -127,6 +159,8 @@ void CSpinEdit::OnDeltaposSpin(NMHDR* pNMHDR, LRESULT* pResult)
 void CSpinEdit::OnKillFocus(CWnd* pNewWnd)
 {
     CEdit::OnKillFocus(pNewWnd);
+    if (m_tenths)
+        return;
 
     // TODO: 在此处添加消息处理程序代码
     CString str;

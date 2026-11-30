@@ -15,7 +15,8 @@ CSettingsHelper::CSettingsHelper(const std::wstring& file_path)
 void CSettingsHelper::SaveFontData(const wchar_t* AppName, const FontInfo& font)
 {
     WriteString(AppName, L"font_name", wstring(font.name));
-    WriteInt(AppName, L"font_size", font.size);
+    WriteInt(AppName, L"font_size", (font.size_tenths + 5) / 10);
+    WriteInt(AppName, L"font_size_tenths", font.size_tenths);
     bool style[4];
     style[0] = font.bold;
     style[1] = font.italic;
@@ -27,7 +28,9 @@ void CSettingsHelper::SaveFontData(const wchar_t* AppName, const FontInfo& font)
 void CSettingsHelper::LoadFontData(const wchar_t* AppName, FontInfo& font, const FontInfo& default_font) const
 {
     font.name = GetString(AppName, L"font_name", default_font.name).c_str();
-    font.size = GetInt(AppName, L"font_size", default_font.size);
+    const int legacy_size = std::clamp(GetInt(AppName, L"font_size", default_font.size_tenths / 10), MIN_FONT_SIZE, MAX_FONT_SIZE);
+    font.size_tenths = std::clamp(GetInt(AppName, L"font_size_tenths", legacy_size * 10),
+        MIN_FONT_SIZE * 10, MAX_FONT_SIZE * 10);
     bool style[4];
     GetBoolArray(AppName, L"font_style", style, 4);
     font.bold = style[0];

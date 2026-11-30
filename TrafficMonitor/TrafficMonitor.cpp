@@ -164,7 +164,6 @@ void CTrafficMonitorApp::LoadConfig()
 
     FontInfo default_font;
     default_font.name = m_str_table.GetLanguageInfo().default_font_name.c_str();
-    default_font.size = 9;
     ini.LoadFontData(_T("task_bar"), m_taskbar_data.font, default_font);
 
     //载入显示文本设置

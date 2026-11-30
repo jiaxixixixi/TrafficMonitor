@@ -99,7 +99,7 @@ enum class ColorMode
 };
 
 //将字号转成LOGFONT结构中的lfHeight
-inline int FontSizeToLfHeight(int font_size, int dpi = 0)
+inline int FontSizeTenthsToLfHeight(int size_tenths, int dpi = 0)
 {
     if (dpi == 0)
     {
@@ -107,15 +107,14 @@ inline int FontSizeToLfHeight(int font_size, int dpi = 0)
         dpi = GetDeviceCaps(hDC, LOGPIXELSY);
         ::ReleaseDC(HWND_DESKTOP, hDC);
     }
-    int lfHeight = -MulDiv(font_size, dpi, 72);
-    return lfHeight;
+    return -MulDiv(size_tenths, dpi, 720);
 }
 
 //字体
 struct FontInfo
 {
     CString name;       //字体名称
-    int size{ 9 };      //字体大小
+    int size_tenths{ 90 };  // 字号，单位为 0.1 pt
     bool bold{};        //粗体
     bool italic{};      //斜体
     bool underline{};   //下划线
@@ -127,7 +126,7 @@ struct FontInfo
     void Create(CFont& font, int dpi = 0) const
     {
         font.CreateFont(
-            FontSizeToLfHeight(size, dpi), // nHeight
+            FontSizeTenthsToLfHeight(size_tenths, dpi), // nHeight
             0, // nWidth
             0, // nEscapement
             0, // nOrientation
