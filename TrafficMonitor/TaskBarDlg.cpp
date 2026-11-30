@@ -429,9 +429,17 @@ void CTaskBarDlg::DrawPluginItem(IDrawCommon& drawer, IPluginItem* item, CRect r
                 rect_value.top = rect_label.bottom;
             }
         }
+        using ValueAlignment = IPluginItem::TaskbarValueAlignment;
+        auto requested = ValueAlignment::FollowHost;
         bool left_align_text = false;
         if (plugin != nullptr && plugin->GetAPIVersion() >= 4)
-            item->OnItemInfo(IPluginItem::IIT_TASKBAR_LEFT_ALIGN_TEXT, &left_align_text, nullptr);
+        {
+            item->OnItemInfo(IPluginItem::IIT_TASKBAR_VALUE_ALIGNMENT, &requested, nullptr);
+            if (requested == ValueAlignment::Left || requested == ValueAlignment::Right)
+                left_align_text = requested == ValueAlignment::Left;
+            else
+                item->OnItemInfo(IPluginItem::IIT_TASKBAR_LEFT_ALIGN_TEXT, &left_align_text, nullptr);
+        }
 
         const bool centered = vertical && !left_align_text;
         //画标签
@@ -440,7 +448,9 @@ void CTaskBarDlg::DrawPluginItem(IDrawCommon& drawer, IPluginItem* item, CRect r
             centered ? IDrawCommon::Alignment::CENTER : IDrawCommon::Alignment::LEFT);
         //画数值
         IDrawCommon::Alignment value_alignment = IDrawCommon::Alignment::LEFT;
-        if (centered)
+        if (requested == ValueAlignment::Right)
+            value_alignment = IDrawCommon::Alignment::RIGHT;
+        else if (centered)
             value_alignment = IDrawCommon::Alignment::CENTER;
         else if (!left_align_text && theApp.m_taskbar_data.value_right_align)
             value_alignment = IDrawCommon::Alignment::RIGHT;
