@@ -86,7 +86,7 @@ namespace DarkUi
         ::SendMessageW(window, TTM_SETMARGIN, 0, reinterpret_cast<LPARAM>(&margins));
     }
 
-    inline void RoundTooltip(HWND window)
+    inline void RoundTooltip(HWND window, bool dpi_changed = false)
     {
         RECT bounds{};
         if (!::GetWindowRect(window, &bounds))
@@ -94,6 +94,10 @@ namespace DarkUi
         const int width = bounds.right - bounds.left;
         const int height = bounds.bottom - bounds.top;
         if (width <= 0 || height <= 0)
+            return;
+        RECT previous{};
+        if (!dpi_changed && ::GetWindowRgnBox(window, &previous) != ERROR
+            && previous.right - previous.left == width && previous.bottom - previous.top == height)
             return;
         const int diameter = Scale(window, 6) * 2;
         const HRGN region = ::CreateRoundRectRgn(0, 0, width, height, diameter, diameter);
@@ -107,11 +111,20 @@ namespace DarkUi
     {
         if (message == WM_NCDESTROY)
             ::RemoveWindowSubclass(window, TooltipSubclass, id);
+        if (message == WM_PAINT)
+            RoundTooltip(window);
         const LRESULT result = ::DefSubclassProc(window, message, wp, lp);
         if (message == WM_DPICHANGED)
+        {
             SetTooltipMargins(window);
-        if (message == WM_SIZE || message == WM_DPICHANGED)
-            RoundTooltip(window);
+            RoundTooltip(window, true);
+        }
+        else if (message == WM_WINDOWPOSCHANGED)
+        {
+            const auto* position = reinterpret_cast<const WINDOWPOS*>(lp);
+            if (!(position->flags & SWP_NOSIZE) || (position->flags & SWP_SHOWWINDOW))
+                RoundTooltip(window);
+        }
         return result;
     }
 
