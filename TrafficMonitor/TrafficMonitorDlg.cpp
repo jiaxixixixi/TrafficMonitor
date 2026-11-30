@@ -896,7 +896,9 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     m_get_disk_usage_by_pdh = false;
 
     //获取CPU使用率
-    theApp.m_cpu_usage = m_cpu_usage_helper.GetCpuUsage(theApp.m_general_data.cpu_usage_acquire_method == GeneralSettingData::CA_CPU_TIME);
+    theApp.m_cpu_usage_precise = m_cpu_usage_helper.GetCpuUsage(
+        theApp.m_general_data.cpu_usage_acquire_method == GeneralSettingData::CA_CPU_TIME);
+    theApp.m_cpu_usage = static_cast<int>(theApp.m_cpu_usage_precise);
 
     //获取CPU频率
     //if (lite_version || is_arm64ec || !theApp.m_general_data.IsHardwareEnable(HI_CPU))
@@ -908,10 +910,10 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     //获取GPU利用率
     if (lite_version /*|| is_arm64ec*/ || !theApp.m_general_data.IsHardwareEnable(HI_GPU))
     {
-        if (m_gpu_usage_helper.GetGpuUsage(theApp.m_gpu_usage))
-            gpu_usage_acquired = true;
-        else
-            theApp.m_gpu_usage = -1;
+        gpu_usage_acquired = m_gpu_usage_helper.GetGpuUsage(theApp.m_gpu_usage_precise);
+        if (!gpu_usage_acquired)
+            theApp.m_gpu_usage_precise = -1;
+        theApp.m_gpu_usage = gpu_usage_acquired ? static_cast<int>(theApp.m_gpu_usage_precise + 0.5) : -1;
     }
 
     //获取硬盘利用率
@@ -937,19 +939,27 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
                 }
             }
         }
-        if (m_disk_usage_helper.GetDiskUsage(disk_index, theApp.m_hdd_usage))
-            m_get_disk_usage_by_pdh = true;
-        else
-            theApp.m_hdd_usage = -1;
+        m_get_disk_usage_by_pdh = m_disk_usage_helper.GetDiskUsage(disk_index, theApp.m_hdd_usage_precise);
+        if (!m_get_disk_usage_by_pdh)
+            theApp.m_hdd_usage_precise = -1;
+        theApp.m_hdd_usage = m_get_disk_usage_by_pdh ? static_cast<int>(theApp.m_hdd_usage_precise + 0.5) : -1;
     }
 
     //获取内存利用率
-    MEMORYSTATUSEX statex;
-    statex.dwLength = sizeof(statex);
-    GlobalMemoryStatusEx(&statex);
-    theApp.m_memory_usage = statex.dwMemoryLoad;
-    theApp.m_used_memory = static_cast<int>((statex.ullTotalPhys - statex.ullAvailPhys) / 1024);
-    theApp.m_total_memory = static_cast<int>(statex.ullTotalPhys / 1024);
+    MEMORYSTATUSEX statex{sizeof(MEMORYSTATUSEX)};
+    if (GlobalMemoryStatusEx(&statex) && statex.ullTotalPhys != 0)
+    {
+        const ULONGLONG used = statex.ullTotalPhys - statex.ullAvailPhys;
+        theApp.m_memory_usage = statex.dwMemoryLoad;
+        theApp.m_memory_usage_precise = used * 100.0 / statex.ullTotalPhys;
+        theApp.m_used_memory = static_cast<int>(used / 1024);
+        theApp.m_total_memory = static_cast<int>(statex.ullTotalPhys / 1024);
+    }
+    else
+    {
+        theApp.m_memory_usage = -1;
+        theApp.m_memory_usage_precise = -1;
+    }
 
 #ifndef WITHOUT_TEMPERATURE
     //获取温度
@@ -980,7 +990,10 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         //theApp.m_hdd_temperature = theApp.m_pMonitor->HDDTemperature();
         theApp.m_main_board_temperature = theApp.m_pMonitor->MainboardTemperature();
         if (!gpu_usage_acquired)
-            theApp.m_gpu_usage = theApp.m_pMonitor->GpuUsage();
+        {
+            theApp.m_gpu_usage_precise = theApp.m_pMonitor->GpuUsage();
+            theApp.m_gpu_usage = static_cast<int>(theApp.m_gpu_usage_precise);
+        }
         if (!cpu_freq_acquired)
             theApp.m_cpu_freq = theApp.m_pMonitor->CpuFreq();
         //获取CPU温度
@@ -1031,11 +1044,13 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
                     iter = theApp.m_pMonitor->AllHDDUsage().begin();
                     theApp.m_general_data.hard_disk_name = iter->first;
                 }
-                theApp.m_hdd_usage = iter->second;
+                theApp.m_hdd_usage_precise = iter->second;
+                theApp.m_hdd_usage = static_cast<int>(theApp.m_hdd_usage_precise);
             }
             else
             {
                 theApp.m_hdd_usage = -1;
+                theApp.m_hdd_usage_precise = -1;
             }
         }
     }

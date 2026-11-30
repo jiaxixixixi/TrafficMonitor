@@ -178,6 +178,7 @@ void CTrafficMonitorApp::LoadConfig()
     m_taskbar_data.speed_unit = static_cast<SpeedUnit>(ini.GetInt(_T("task_bar"), _T("task_bar_speed_unit"), 0));
     m_taskbar_data.hide_unit = ini.GetBool(_T("task_bar"), _T("task_bar_hide_unit"), false);
     m_taskbar_data.hide_percent = ini.GetBool(_T("task_bar"), _T("task_bar_hide_percent"), false);
+    m_taskbar_data.percentage_digits = std::clamp(ini.GetInt(L"task_bar", L"percentage_digits", 1), 1, 3);
     m_taskbar_data.value_right_align = ini.GetBool(_T("task_bar"), _T("value_right_align"), true);
     m_taskbar_data.horizontal_arrange = ini.GetBool(_T("task_bar"), _T("horizontal_arrange"), false);
     m_taskbar_data.show_status_bar = ini.GetBool(_T("task_bar"), _T("show_status_bar"), true);
@@ -305,6 +306,7 @@ void CTrafficMonitorApp::SaveConfig()
     ini.WriteInt(L"task_bar", L"task_bar_speed_unit", static_cast<int>(m_taskbar_data.speed_unit));
     ini.WriteBool(L"task_bar", L"task_bar_hide_unit", m_taskbar_data.hide_unit);
     ini.WriteBool(L"task_bar", L"task_bar_hide_percent", m_taskbar_data.hide_percent);
+    ini.WriteInt(L"task_bar", L"percentage_digits", m_taskbar_data.percentage_digits);
     ini.WriteBool(L"task_bar", L"value_right_align", m_taskbar_data.value_right_align);
     ini.WriteBool(L"task_bar", L"horizontal_arrange", m_taskbar_data.horizontal_arrange);
     ini.WriteBool(L"task_bar", L"show_status_bar", m_taskbar_data.show_status_bar);

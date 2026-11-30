@@ -12,7 +12,7 @@ public:
     {
     }
 
-    bool GetCPUUsage(int& cpu_usage);
+    bool GetCPUUsage(double& cpu_usage);
 
 };
 
@@ -25,10 +25,10 @@ public:
     ~CCPUUsage()
     {}
 
-    int GetCpuUsage(bool use_cpu_time);
+    double GetCpuUsage(bool use_cpu_time);
 
 private:
-    int GetCpuUsageByGetSystemTimes();
+    double GetCpuUsageByGetSystemTimes();
 
 private:
 

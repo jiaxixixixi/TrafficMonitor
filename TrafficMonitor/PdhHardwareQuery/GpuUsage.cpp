@@ -13,7 +13,7 @@ CPdhGPUUsage::~CPdhGPUUsage()
 {
 }
 
-bool CPdhGPUUsage::GetGpuUsage(int& usage)
+bool CPdhGPUUsage::GetGpuUsage(double& usage)
 {
     if (isInitialized)
     {
@@ -40,8 +40,7 @@ bool CPdhGPUUsage::GetGpuUsage(int& usage)
                         max_value = item.second;
                 }
 
-                usage = static_cast<int>(max_value + 0.5);  // 四舍五入
-                usage = min(max(usage, 0), 100);        // 限制在0-100范围
+                usage = std::clamp(max_value, 0.0, 100.0);
                 return true;
             }
         }

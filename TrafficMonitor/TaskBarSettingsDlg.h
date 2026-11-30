@@ -43,6 +43,7 @@ protected:
     CSpinEdit m_font_size_edit;
     CComboBox2 m_double_click_combo;
     CComboBox2 m_digit_number_combo;
+    CComboBox2 m_percentage_digits_combo;
     CMenu m_default_style_menu;
     CMenu m_modify_default_style_menu;
     CButton m_background_transparent_chk;
@@ -85,6 +86,7 @@ public:
     virtual void OnOK();
     afx_msg void OnBnClickedValueRightAlignCheck();
     afx_msg void OnBnClickedHidePercentageCheck();
+    afx_msg void OnCbnSelchangePercentageDigitsCombo();
 protected:
     afx_msg LRESULT OnStaticClicked(WPARAM wParam, LPARAM lParam);
 public:

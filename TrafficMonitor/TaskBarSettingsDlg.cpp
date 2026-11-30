@@ -123,6 +123,7 @@ void CTaskBarSettingsDlg::SetControlMouseWheelEnable(bool enable)
     m_unit_combo.SetMouseWheelEnable(enable);
     m_double_click_combo.SetMouseWheelEnable(enable);
     m_digit_number_combo.SetMouseWheelEnable(enable);
+    m_percentage_digits_combo.SetMouseWheelEnable(enable);
     m_font_size_edit.SetMouseWheelEnable(enable);
     m_memory_display_combo.SetMouseWheelEnable(enable);
     m_item_space_edit.SetMouseWheelEnable(enable);
@@ -220,6 +221,7 @@ void CTaskBarSettingsDlg::DoDataExchange(CDataExchange* pDX)
     DDX_Control(pDX, IDC_AUTO_ADAPT_LIGHT_THEME_CHECK, m_atuo_adapt_light_theme_chk);
     DDX_Control(pDX, IDC_AUTO_SET_BACK_COLOR_CHECK, m_auto_set_back_color_chk);
     DDX_Control(pDX, IDC_MEMORY_DISPLAY_COMBO, m_memory_display_combo);
+    DDX_Control(pDX, IDC_PERCENTAGE_DIGITS_COMBO, m_percentage_digits_combo);
     DDX_Control(pDX, IDC_ITEM_SPACE_EDIT, m_item_space_edit);
     DDX_Control(pDX, IDC_VERTICAL_MARGIN_EDIT, m_vertical_margin_edit);
     DDX_Control(pDX, IDC_NET_SPEED_FIGURE_MAX_VALUE_EDIT, m_net_speed_figure_max_val_edit);
@@ -236,6 +238,7 @@ BEGIN_MESSAGE_MAP(CTaskBarSettingsDlg, CTabDlg)
     ON_BN_CLICKED(IDC_HIDE_UNIT_CHECK, &CTaskBarSettingsDlg::OnBnClickedHideUnitCheck)
     ON_BN_CLICKED(IDC_VALUE_RIGHT_ALIGN_CHECK, &CTaskBarSettingsDlg::OnBnClickedValueRightAlignCheck)
     ON_BN_CLICKED(IDC_HIDE_PERCENTAGE_CHECK, &CTaskBarSettingsDlg::OnBnClickedHidePercentageCheck)
+    ON_CBN_SELCHANGE(IDC_PERCENTAGE_DIGITS_COMBO, &CTaskBarSettingsDlg::OnCbnSelchangePercentageDigitsCombo)
     ON_MESSAGE(WM_STATIC_CLICKED, &CTaskBarSettingsDlg::OnStaticClicked)
     ON_BN_CLICKED(IDC_SPECIFY_EACH_ITEM_COLOR_CHECK, &CTaskBarSettingsDlg::OnBnClickedSpecifyEachItemColorCheck)
     ON_CBN_SELCHANGE(IDC_DOUBLE_CLICK_COMBO, &CTaskBarSettingsDlg::OnCbnSelchangeDoubleClickCombo)
@@ -346,6 +349,10 @@ BOOL CTaskBarSettingsDlg::OnInitDialog()
         m_hide_unit_chk.EnableWindow(FALSE);
     }
     ((CButton*)GetDlgItem(IDC_HIDE_PERCENTAGE_CHECK))->SetCheck(m_data.hide_percent);
+    m_percentage_digits_combo.AddString(CCommon::LoadText(IDS_PERCENTAGE_INTEGER));
+    m_percentage_digits_combo.AddString(_T("2"));
+    m_percentage_digits_combo.AddString(_T("3"));
+    m_percentage_digits_combo.SetCurSel(m_data.percentage_digits - 1);
     ((CButton*)GetDlgItem(IDC_SPECIFY_EACH_ITEM_COLOR_CHECK))->SetCheck(m_data.specify_each_item_color);
     m_background_transparent_chk.SetCheck(m_data.IsTaskbarTransparent());
     m_atuo_adapt_light_theme_chk.SetCheck(m_data.auto_adapt_light_theme);
@@ -597,6 +604,13 @@ void CTaskBarSettingsDlg::OnBnClickedHidePercentageCheck()
     m_data.hide_percent = (((CButton*)GetDlgItem(IDC_HIDE_PERCENTAGE_CHECK))->GetCheck() != 0);
 }
 
+
+void CTaskBarSettingsDlg::OnCbnSelchangePercentageDigitsCombo()
+{
+    const int selection = m_percentage_digits_combo.GetCurSel();
+    if (selection != CB_ERR)
+        m_data.percentage_digits = selection + 1;
+}
 
 afx_msg LRESULT CTaskBarSettingsDlg::OnStaticClicked(WPARAM wParam, LPARAM lParam)
 {

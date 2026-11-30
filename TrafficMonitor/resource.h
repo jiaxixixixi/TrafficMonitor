@@ -131,6 +131,7 @@
 #define IDC_UNIT_COMBO                  1050
 #define IDC_ICON_PREVIEW                1051
 #define IDC_HIDE_PERCENTAGE_CHECK       1051
+#define IDC_PERCENTAGE_DIGITS_COMBO     1222
 #define IDC_SKIN_COURSE_STATIC2         1053
 #define IDC_ALLOW_SKIN_FONT_CHECK       1057
 #define IDC_CHECK2                      1058
@@ -420,7 +421,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        349
 #define _APS_NEXT_COMMAND_VALUE         33666
-#define _APS_NEXT_CONTROL_VALUE         1221
+#define _APS_NEXT_CONTROL_VALUE         1223
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

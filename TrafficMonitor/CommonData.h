@@ -230,6 +230,7 @@ struct PublicSettingData
     SpeedUnit speed_unit;       //网速的单位
     bool hide_unit;         //隐藏单位
     bool hide_percent;      //隐藏百分号
+    int percentage_digits{1}; // 1 keeps the integer display
     DoubleClickAction double_click_action;      //鼠标双击动作
     wstring double_click_exe;   //鼠标双击动作为打开指定应用程序时，打开的程序路径
 };

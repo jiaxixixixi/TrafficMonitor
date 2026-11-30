@@ -35,7 +35,7 @@ void CPdhDiskUsage::ExtractDiskNames()
     }
 }
 
-int CPdhDiskUsage::CalculateUtilization(double idleTime) const
+double CPdhDiskUsage::CalculateUtilization(double idleTime) const
 {
     // 关键处理：NVMe/RAID等多队列磁盘的空闲时间可能 >100%
     // 例如: 4队列磁盘空闲时间=400% → 实际空闲=100% → 利用率=0%
@@ -46,11 +46,10 @@ int CPdhDiskUsage::CalculateUtilization(double idleTime) const
     idleTime = (std::max)(0.0, (std::min)(100.0, idleTime));
 
     // 利用率 = 100% - 空闲时间
-    double utilization = 100.0 - idleTime;
-    return static_cast<int>(utilization + 0.5); // 四舍五入
+    return 100.0 - idleTime;
 }
 
-bool CPdhDiskUsage::GetDiskUsage(int diskIndex, int& usage)
+bool CPdhDiskUsage::GetDiskUsage(int diskIndex, double& usage)
 {
     usage = 0;
     if (!m_isAvailable)

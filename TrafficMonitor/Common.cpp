@@ -318,13 +318,8 @@ CString CCommon::DataSizeToString(unsigned long long size, const PublicSettingDa
         str = value_str + _T(' ') + unit_str;
     else
         str = value_str + unit_str;
-    if (!cfg.unit_byte)
-    {
-        if (cfg.speed_short_mode && !cfg.hide_unit)
-            str += _T('b');     //如果使用比特(bit)为单位，即使设置了网速简洁模式，也将“b”显示出来
-        else
-            str.Replace(_T('B'), _T('b'));  //如果使用比特(bit)为单位，将B替换成b
-    }
+    if (!cfg.unit_byte && !cfg.speed_short_mode)
+        str.Replace(_T('B'), _T('b'));
     return str;
 }
 
@@ -359,13 +354,24 @@ CString CCommon::TemperatureToString(float temperature, const PublicSettingData&
     return str_val;
 }
 
-CString CCommon::UsageToString(int usage, const PublicSettingData& cfg)
+CString CCommon::UsageToString(double usage, const PublicSettingData& cfg)
 {
     CString str_val;
-    if (usage < 0)
+    if (!std::isfinite(usage) || usage < 0)
         str_val = _T("--");
     else
-        str_val.Format(_T("%d"), usage);
+    {
+        const auto decimal_places = [&cfg](double value)
+        {
+            const int integer_digits = value >= 100 ? 3 : value >= 10 ? 2 : 1;
+            return (std::max)(0, std::clamp(cfg.percentage_digits, 1, 3) - integer_digits);
+        };
+        int decimals = decimal_places(usage);
+        const double scale = decimals == 2 ? 100.0 : decimals == 1 ? 10.0 : 1.0;
+        const double rounded = std::round(usage * scale) / scale;
+        decimals = decimal_places(rounded);
+        str_val.Format(_T("%.*f"), decimals, rounded);
+    }
     if (!cfg.hide_percent)
     {
         if (cfg.separate_value_unit_with_space)

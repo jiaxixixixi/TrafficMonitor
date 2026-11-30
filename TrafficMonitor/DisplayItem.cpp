@@ -196,7 +196,7 @@ CString CommonDisplayItem::GetItemValueText() const
             CString str_in_speed = CCommon::DataSizeToString(theApp.m_in_speed, config);
             CString str_out_speed = CCommon::DataSizeToString(theApp.m_out_speed, config);
             CString str_total_speed = CCommon::DataSizeToString(theApp.m_in_speed + theApp.m_out_speed, config);
-            if (!config.hide_unit || config.speed_unit == SpeedUnit::AUTO)
+            if (!config.speed_short_mode && (!config.hide_unit || config.speed_unit == SpeedUnit::AUTO))
             {
                 str_in_speed += _T("/s");
                 str_out_speed += _T("/s");
@@ -212,7 +212,7 @@ CString CommonDisplayItem::GetItemValueText() const
             break;
         //CPU利用率
         case TDI_CPU:
-            str_value = CCommon::UsageToString(theApp.m_cpu_usage, config);
+            str_value = CCommon::UsageToString(config.percentage_digits == 1 ? theApp.m_cpu_usage : theApp.m_cpu_usage_precise, config);
             break;
         //内存利用率
         case TDI_MEMORY:
@@ -221,15 +221,15 @@ CString CommonDisplayItem::GetItemValueText() const
             else if (config.memory_display == MemoryDisplay::MEMORY_AVAILABLE)
                 str_value = CCommon::DataSizeToString((static_cast<unsigned long long>(theApp.m_total_memory) - static_cast<unsigned long long>(theApp.m_used_memory)) * 1024, config.separate_value_unit_with_space);
             else
-                str_value = CCommon::UsageToString(theApp.m_memory_usage, config);
+                str_value = CCommon::UsageToString(config.percentage_digits == 1 ? theApp.m_memory_usage : theApp.m_memory_usage_precise, config);
             break;
         //显卡利用率
         case TDI_GPU_USAGE:
-            str_value = CCommon::UsageToString(theApp.m_gpu_usage, config);
+            str_value = CCommon::UsageToString(config.percentage_digits == 1 ? theApp.m_gpu_usage : theApp.m_gpu_usage_precise, config);
             break;
         //硬盘利用率
         case TDI_HDD_USAGE:
-            str_value = CCommon::UsageToString(theApp.m_hdd_usage, config);
+            str_value = CCommon::UsageToString(config.percentage_digits == 1 ? theApp.m_hdd_usage : theApp.m_hdd_usage_precise, config);
             break;
         //CPU温度
         case TDI_CPU_TEMP:
@@ -285,7 +285,7 @@ CString CommonDisplayItem::GetItemValueSampleText() const
                 if (hide_unit)
                     sample_str.Format(_T("%s."), digits.c_str());
                 else
-                    sample_str.Format(_T("%s.M/s"), digits.c_str());
+                    sample_str.Format(_T("%s.M"), digits.c_str());
             }
             else
             {
@@ -296,8 +296,7 @@ CString CommonDisplayItem::GetItemValueSampleText() const
             }
             if (!hide_unit && theApp.m_taskbar_data.separate_value_unit_with_space)
                 sample_str += _T(' ');
-            if (theApp.m_taskbar_data.speed_short_mode && !theApp.m_taskbar_data.unit_byte && !theApp.m_taskbar_data.hide_unit)
-                sample_str += _T('b');
+
         }
             break;
         //占用率百分比
@@ -306,7 +305,7 @@ CString CommonDisplayItem::GetItemValueSampleText() const
         case TDI_GPU_USAGE:
         case TDI_HDD_USAGE:
         {
-            sample_str = _T("100");
+            sample_str = theApp.m_taskbar_data.percentage_digits == 3 ? _T("88.8") : _T("100");
             if (!theApp.m_taskbar_data.hide_percent)
             {
                 if (theApp.m_taskbar_data.separate_value_unit_with_space)

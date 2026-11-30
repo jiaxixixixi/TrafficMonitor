@@ -13,14 +13,12 @@ CPdhCPUUsage::CPdhCPUUsage()
 {
 }
 
-bool CPdhCPUUsage::GetCPUUsage(int& cpu_usage)
+bool CPdhCPUUsage::GetCPUUsage(double& cpu_usage)
 {
     double value{};
     if (QueryValue(value))
     {
-        cpu_usage = static_cast<int>(value);
-        if (cpu_usage > 100)
-            cpu_usage = 100;
+        cpu_usage = std::clamp(value, 0.0, 100.0);
         return true;
     }
     return false;
@@ -32,9 +30,9 @@ CCPUUsage::CCPUUsage()
 {
 }
 
-int CCPUUsage::GetCpuUsage(bool use_cpu_time)
+double CCPUUsage::GetCpuUsage(bool use_cpu_time)
 {
-    int cpu_usage{};
+    double cpu_usage{};
     if (use_cpu_time)
     {
         cpu_usage = GetCpuUsageByGetSystemTimes();
@@ -58,9 +56,9 @@ int CCPUUsage::GetCpuUsage(bool use_cpu_time)
     return cpu_usage;
 }
 
-int CCPUUsage::GetCpuUsageByGetSystemTimes()
+double CCPUUsage::GetCpuUsageByGetSystemTimes()
 {
-    int cpu_usage{};
+    double cpu_usage{};
     FILETIME idleTime;
     FILETIME kernelTime;
     FILETIME userTime;
@@ -77,7 +75,7 @@ int CCPUUsage::GetCpuUsageByGetSystemTimes()
     else
     {
         //（总的时间-空闲时间）/总的时间=占用cpu的时间就是使用率
-        cpu_usage = static_cast<int>(abs((kernel + user - idle) * 100 / (kernel + user)));
+        cpu_usage = std::clamp(std::abs((kernel + user - idle) * 100.0 / (kernel + user)), 0.0, 100.0);
     }
     m_preidleTime = idleTime;
     m_prekernelTime = kernelTime;
