@@ -1082,6 +1082,7 @@ void CTrafficMonitorApp::SendSettingsToPlugin()
             plugin_info.plugin->OnExtenedInfo(ITMPlugin::EI_TASKBAR_WND_UNIT_SELECT, std::to_wstring(static_cast<int>(m_taskbar_data.speed_unit)).c_str());
             plugin_info.plugin->OnExtenedInfo(ITMPlugin::EI_TASKBAR_WND_NOT_SHOW_UNIT, std::to_wstring(m_taskbar_data.hide_unit).c_str());
             plugin_info.plugin->OnExtenedInfo(ITMPlugin::EI_TASKBAR_WND_NOT_SHOW_PERCENT, std::to_wstring(m_taskbar_data.hide_percent).c_str());
+            plugin_info.plugin->OnExtenedInfo(ITMPlugin::EI_TASKBAR_WND_PERCENTAGE_DIGITS, std::to_wstring(m_taskbar_data.percentage_digits).c_str());
         }
     }
 }

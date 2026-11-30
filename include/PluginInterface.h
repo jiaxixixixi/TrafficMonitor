@@ -288,6 +288,7 @@ public:
         EI_TASKBAR_WND_NOT_SHOW_PERCENT,        //不显示百分号
 
         EI_CONFIG_DIR,                      //配置文件的目录
+        EI_TASKBAR_WND_PERCENTAGE_DIGITS = 18, // 1: integer; 2–3: significant digits
     };
 
     /**
