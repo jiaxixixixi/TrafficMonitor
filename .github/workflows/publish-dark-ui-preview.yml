@@ -1,0 +1,50 @@
+name: Publish TrafficMonitor Dark UI preview
+
+on:
+  push:
+    branches: [release/1.8.6-taskbar-only.8]
+    paths: ['.github/workflows/publish-dark-ui-preview.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46361047571
+          name: TrafficMonitor-DarkUI-x64-full
+          path: dist
+      - name: Verify and publish the full x64 package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TM_SOURCE_COMMIT: '4e4c04b6662b76e8b3a140beee476b81e76cdab0'
+          TM_ZIP_SHA256: '076BE1A0478A5D5F7CE5C8C3FE4F1A18A2C172B3716A6D24220FB7A06874BAC5'
+          TM_RELEASE_TAG: '1.8.6-taskbar-only.8'
+        run: |
+          $zip = 'dist/TrafficMonitor-DarkUI-x64-full.zip'
+          $actualHash = (Get-FileHash -LiteralPath $zip).Hash
+          $listedHash = (Get-Content -LiteralPath "$zip.sha256" -Raw).Trim().Split(' ')[0]
+          if ($actualHash -ne $env:TM_ZIP_SHA256 -or $actualHash -ne $listedHash) {
+            throw 'The tested package checksum differs'
+          }
+          $notes = @"
+          Windows x64 完整版，包含硬件监控支持。
+
+          - 鼠标提示由独立的圆角浮窗显示，原生控件继续负责悬停计时和定位。
+          - 原生窗口的绘制区域已清空，避免首次弹出闪现直角白边。
+          - ZIP 随附 SHA-256 校验文件。
+
+          构建提交：$env:TM_SOURCE_COMMIT
+          "@
+          Set-Content -LiteralPath release-notes.md -Value $notes -Encoding utf8
+          $releaseZip = 'dist/TrafficMonitor-TaskbarOnly-x64-full.zip'
+          Copy-Item -LiteralPath $zip -Destination $releaseZip
+          "$($actualHash.ToLowerInvariant())  TrafficMonitor-TaskbarOnly-x64-full.zip" | Set-Content -LiteralPath "$releaseZip.sha256" -Encoding ascii
+          gh release create $env:TM_RELEASE_TAG $releaseZip "$releaseZip.sha256" --repo $env:GITHUB_REPOSITORY --target $env:TM_SOURCE_COMMIT --prerelease --title 'TrafficMonitor 1.8.6 任务栏版 · 独立圆角提示框（Windows x64）' --notes-file release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release publication failed' }
