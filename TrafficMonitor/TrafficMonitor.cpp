@@ -1254,7 +1254,7 @@ int CTrafficMonitorApp::ExitInstance()
 
 int CTrafficMonitorApp::GetAPIVersion()
 {
-    return 1;
+    return 2;
 }
 
 const wchar_t* CTrafficMonitorApp::GetVersion()

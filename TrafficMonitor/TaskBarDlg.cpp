@@ -421,13 +421,21 @@ void CTaskBarDlg::DrawPluginItem(IDrawCommon& drawer, IPluginItem* item, CRect r
                 rect_value.top = rect_label.bottom;
             }
         }
+        bool left_align_text = false;
+        if (plugin != nullptr && plugin->GetAPIVersion() >= 4)
+            item->OnItemInfo(IPluginItem::IIT_TASKBAR_LEFT_ALIGN_TEXT, &left_align_text, nullptr);
+
+        const bool centered = vertical && !left_align_text;
         //画标签
         CString lable_text = theApp.m_taskbar_data.disp_str.GetConst(item).c_str();
-        drawer.DrawWindowText(rect_label, lable_text, label_text_color, (vertical ? IDrawCommon::Alignment::CENTER : IDrawCommon::Alignment::LEFT));
+        drawer.DrawWindowText(rect_label, lable_text, label_text_color,
+            centered ? IDrawCommon::Alignment::CENTER : IDrawCommon::Alignment::LEFT);
         //画数值
-        IDrawCommon::Alignment value_alignment{ theApp.m_taskbar_data.value_right_align ? IDrawCommon::Alignment::RIGHT : IDrawCommon::Alignment::LEFT };      //数值的对齐方式
-        if (vertical)
+        IDrawCommon::Alignment value_alignment = IDrawCommon::Alignment::LEFT;
+        if (centered)
             value_alignment = IDrawCommon::Alignment::CENTER;
+        else if (!left_align_text && theApp.m_taskbar_data.value_right_align)
+            value_alignment = IDrawCommon::Alignment::RIGHT;
         drawer.DrawWindowText(rect_value, item->GetItemValueText(), value_text_color, value_alignment);
     }
 }

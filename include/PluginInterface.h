@@ -135,7 +135,7 @@ public:
 
     enum ItemInfoType
     {
-
+        IIT_TASKBAR_LEFT_ALIGN_TEXT = 1, // para1: bool*, set to true to override the host alignment
     };
     //预留的接口
     virtual void* OnItemInfo(ItemInfoType, void* para1, void* para2) { return 0; }
@@ -456,6 +456,7 @@ public:
     /**
      * API Version
      *      1       新增GetMainWindowHwnd、GetTaskbarWindowHwnd函数
+     *      2       支持通过 IIT_TASKBAR_LEFT_ALIGN_TEXT 设置任务栏项目对齐
      */
 };
 
