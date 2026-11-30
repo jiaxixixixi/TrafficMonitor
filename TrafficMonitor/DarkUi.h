@@ -1,7 +1,5 @@
 #pragma once
 
-#include <memory>
-#include <new>
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <uxtheme.h>
@@ -80,14 +78,6 @@ namespace DarkUi
         return ::MulDiv(size, dpi == 0 ? 96 : dpi, 96);
     }
 
-    inline void SetTooltipMargins(HWND window)
-    {
-        const int horizontal = Scale(window, 7);
-        const int vertical = Scale(window, 5);
-        const RECT margins{ horizontal, vertical, horizontal, vertical };
-        ::SendMessageW(window, TTM_SETMARGIN, 0, reinterpret_cast<LPARAM>(&margins));
-    }
-
     inline BYTE TooltipCoverage(int x, int y, int width, int height, int radius)
     {
         const int edge_x = (std::min)(x, width - 1 - x);
@@ -111,22 +101,51 @@ namespace DarkUi
         return static_cast<BYTE>((covered * 255 + 8) / 16);
     }
 
-    inline bool PaintSmoothTooltip(HWND window, HWND popup, const CString& text)
+    inline bool PaintSmoothTooltip(HWND window, HWND popup, const RECT& taskbar,
+        bool horizontal_taskbar, POINT anchor, const CString& text)
     {
-        RECT bounds{};
-        RECT client{};
-        POINT origin{};
-        if (text.IsEmpty() || !::GetWindowRect(window, &bounds) || !::GetClientRect(window, &client)
-            || !::ClientToScreen(window, &origin))
+        if (text.IsEmpty())
             return false;
-        const int width = bounds.right - bounds.left;
-        const int height = bounds.bottom - bounds.top;
-        if (width < 2 || height < 2 || client.right == 0 || client.bottom == 0)
+        MONITORINFO monitor{ sizeof(MONITORINFO) };
+        if (!::GetMonitorInfoW(::MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST), &monitor))
+            return false;
+        const RECT& work = monitor.rcWork;
+        const int horizontal_margin = Scale(window, 7);
+        const int vertical_margin = Scale(window, 5);
+        const int max_width = (std::min)(Scale(window, 600),
+            static_cast<int>(work.right - work.left) - 2 * horizontal_margin);
+        if (max_width <= 0 || work.bottom - work.top <= 2 * vertical_margin)
             return false;
 
         CDC memory;
         if (!memory.CreateCompatibleDC(nullptr))
             return false;
+        const HDC dc = memory.GetSafeHdc();
+        NONCLIENTMETRICSW metrics{ sizeof(NONCLIENTMETRICSW) };
+        const UINT dpi = Scale(window, 96);
+        using SystemParametersForDpi = BOOL (WINAPI*)(UINT, UINT, PVOID, UINT, UINT);
+        static const auto parameters_for_dpi = reinterpret_cast<SystemParametersForDpi>(
+            ::GetProcAddress(::GetModuleHandleW(L"user32.dll"), "SystemParametersInfoForDpi"));
+        CFont font;
+        if (parameters_for_dpi != nullptr
+            && parameters_for_dpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0, dpi))
+            font.CreateFontIndirect(&metrics.lfStatusFont);
+        const auto previous_font = ::SelectObject(dc,
+            font.GetSafeHandle() != nullptr ? font.GetSafeHandle() : ::GetStockObject(DEFAULT_GUI_FONT));
+        constexpr UINT format = DT_NOPREFIX | DT_WORDBREAK | DT_EXPANDTABS;
+        RECT measured{ 0, 0, max_width, 0 };
+        ::DrawTextW(dc, text.GetString(), text.GetLength(), &measured, format | DT_CALCRECT);
+        const int width = (std::min)(static_cast<int>(measured.right), max_width) + 2 * horizontal_margin;
+        const int height = (std::min)(measured.bottom + 2 * vertical_margin, work.bottom - work.top);
+        if (measured.right <= 0 || measured.bottom <= 0)
+        {
+            if (previous_font != nullptr)
+                ::SelectObject(dc, previous_font);
+            return false;
+        }
+        if (previous_font != nullptr)
+            ::SelectObject(dc, previous_font);
+
         BITMAPINFO bitmap_info{};
         bitmap_info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
         bitmap_info.bmiHeader.biWidth = width;
@@ -145,26 +164,18 @@ namespace DarkUi
         CBitmap* previous = memory.SelectObject(&bitmap);
         if (previous == nullptr)
             return false;
-        const HDC dc = memory.GetSafeHdc();
         const RECT surface{ 0, 0, width, height };
         const CBrush background(TooltipBackground);
         ::FillRect(dc, &surface, static_cast<HBRUSH>(background.GetSafeHandle()));
 
-        RECT margins{};
-        ::SendMessageW(window, TTM_GETMARGIN, 0, reinterpret_cast<LPARAM>(&margins));
-        ::OffsetRect(&client, origin.x - bounds.left, origin.y - bounds.top);
-        client.left += margins.left;
-        client.top += margins.top;
-        client.right -= margins.right;
-        client.bottom -= margins.bottom;
-        const auto font = reinterpret_cast<HFONT>(::SendMessageW(window, WM_GETFONT, 0, 0));
-        const auto previous_font = ::SelectObject(dc, font != nullptr ? font : ::GetStockObject(DEFAULT_GUI_FONT));
+        RECT client{ horizontal_margin, vertical_margin, width - horizontal_margin, height - vertical_margin };
+        const auto selected_font = ::SelectObject(dc,
+            font.GetSafeHandle() != nullptr ? font.GetSafeHandle() : ::GetStockObject(DEFAULT_GUI_FONT));
         ::SetBkMode(dc, TRANSPARENT);
         ::SetTextColor(dc, Text);
-        ::DrawTextW(dc, text.GetString(), text.GetLength(), &client,
-            DT_NOPREFIX | DT_WORDBREAK | DT_EXPANDTABS);
-        if (previous_font != nullptr)
-            ::SelectObject(dc, previous_font);
+        ::DrawTextW(dc, text.GetString(), text.GetLength(), &client, format);
+        if (selected_font != nullptr)
+            ::SelectObject(dc, selected_font);
         ::GdiFlush();
 
         auto* pixels = static_cast<DWORD*>(bits);
@@ -186,7 +197,21 @@ namespace DarkUi
                 }
             }
         }
-        POINT destination{ bounds.left, bounds.top };
+        const int gap = Scale(window, 3);
+        POINT destination{ anchor.x + gap, anchor.y + gap };
+        const RECT& screen = monitor.rcMonitor;
+        if (horizontal_taskbar)
+        {
+            const bool top = taskbar.top + taskbar.bottom < screen.top + screen.bottom;
+            destination.y = top ? taskbar.bottom + gap : taskbar.top - height - gap;
+        }
+        else
+        {
+            const bool left = taskbar.left + taskbar.right < screen.left + screen.right;
+            destination.x = left ? taskbar.right + gap : taskbar.left - width - gap;
+        }
+        destination.x = std::clamp(destination.x, work.left, work.right - width);
+        destination.y = std::clamp(destination.y, work.top, work.bottom - height);
         SIZE size{ width, height };
         POINT source{};
         BLENDFUNCTION blend{ AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
@@ -194,101 +219,6 @@ namespace DarkUi
             memory.GetSafeHdc(), &source, 0, &blend, ULW_ALPHA) != FALSE;
         memory.SelectObject(previous);
         return painted;
-    }
-
-    struct TooltipVisual
-    {
-        HWND popup{};
-        CString text;
-        bool refresh_pending{};
-    };
-
-    inline constexpr UINT RefreshTooltip = WM_APP + 1;
-
-    inline LRESULT CALLBACK TooltipSubclass(HWND window, UINT message, WPARAM wp, LPARAM lp,
-        UINT_PTR id, DWORD_PTR data)
-    {
-        auto* visual = reinterpret_cast<TooltipVisual*>(data);
-        if (message == WM_NCDESTROY)
-        {
-            ::RemoveWindowSubclass(window, TooltipSubclass, id);
-            ::DestroyWindow(visual->popup);
-            delete visual;
-            return ::DefSubclassProc(window, message, wp, lp);
-        }
-        if (message == RefreshTooltip)
-        {
-            visual->refresh_pending = false;
-            if (::IsWindowVisible(window) && PaintSmoothTooltip(window, visual->popup, visual->text))
-                ::ShowWindow(visual->popup, SW_SHOWNOACTIVATE);
-            else
-                ::ShowWindow(visual->popup, SW_HIDE);
-            return 0;
-        }
-        if (message == TTM_UPDATETIPTEXTW)
-        {
-            const auto* tool = reinterpret_cast<const TTTOOLINFOW*>(lp);
-            if (tool != nullptr && tool->lpszText != LPSTR_TEXTCALLBACKW && !IS_INTRESOURCE(tool->lpszText))
-                visual->text = tool->lpszText;
-            else
-                visual->text.Empty();
-        }
-
-        const LRESULT result = ::DefSubclassProc(window, message, wp, lp);
-        if (message == WM_DPICHANGED)
-            SetTooltipMargins(window);
-        if (message == WM_WINDOWPOSCHANGED || message == WM_SHOWWINDOW
-            || message == WM_DPICHANGED || message == TTM_UPDATETIPTEXTW)
-        {
-            if (!::IsWindowVisible(window))
-                ::ShowWindow(visual->popup, SW_HIDE);
-            else if (!visual->refresh_pending)
-            {
-                // The native control can reposition more than once while showing.
-                visual->refresh_pending = ::PostMessageW(window, RefreshTooltip, 0, 0) != FALSE;
-            }
-        }
-        return result;
-    }
-
-    inline void ApplyToTooltip(CToolTipCtrl& tooltip, int build)
-    {
-        if (!Enabled(build))
-            return;
-
-        const HWND window = tooltip.GetSafeHwnd();
-        if (FAILED(::SetWindowTheme(window, L"", L"")))
-            return;
-        tooltip.SetTipBkColor(TooltipBackground);
-        tooltip.SetTipTextColor(Text);
-        tooltip.ModifyStyle(0, TTS_NOANIMATE | TTS_NOFADE);
-        SetTooltipMargins(window);
-
-        std::unique_ptr<TooltipVisual> visual(new (std::nothrow) TooltipVisual);
-        if (!visual)
-            return;
-        visual->popup = ::CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT
-            | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
-            L"STATIC", nullptr, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, AfxGetInstanceHandle(), nullptr);
-        if (visual->popup == nullptr)
-            return;
-        if (!::SetWindowSubclass(window, TooltipSubclass, 1, reinterpret_cast<DWORD_PTR>(visual.get())))
-        {
-            ::DestroyWindow(visual->popup);
-            return;
-        }
-
-        // Keep the native tooltip's hover tracking and layout, but clip all of its pixels.
-        const HRGN empty = ::CreateRectRgn(0, 0, 0, 0);
-        if (empty == nullptr || !::SetWindowRgn(window, empty, FALSE))
-        {
-            if (empty != nullptr)
-                ::DeleteObject(empty);
-            ::RemoveWindowSubclass(window, TooltipSubclass, 1);
-            ::DestroyWindow(visual->popup);
-            return;
-        }
-        visual.release();
     }
 
     inline void PaintTabs(HWND window, HDC dc, const RECT& bounds)

@@ -1,4 +1,4 @@
-﻿// TaskBarDlg.cpp : 实现文件
+// TaskBarDlg.cpp : 实现文件
 //
 
 #include "stdafx.h"
@@ -21,6 +21,11 @@
 #endif
 
 // CTaskBarDlg 对话框
+
+namespace
+{
+    constexpr UINT_PTR TooltipAutoPopTimer = 1242;
+}
 
 IMPLEMENT_DYNAMIC(CTaskBarDlg, CDialogEx)
 
@@ -46,6 +51,9 @@ BEGIN_MESSAGE_MAP(CTaskBarDlg, CDialogEx)
     ON_WM_RBUTTONUP()
     ON_WM_INITMENU()
     ON_WM_MOUSEMOVE()
+    ON_WM_MOUSEHOVER()
+    ON_WM_MOUSELEAVE()
+    ON_WM_DESTROY()
     ON_WM_LBUTTONDBLCLK()
     ON_WM_TIMER()
     ON_WM_PAINT()
@@ -1040,17 +1048,50 @@ void CTaskBarDlg::CalculateWindowSize()
 
 void CTaskBarDlg::SetToolTipsTopMost()
 {
-    m_tool_tips.SetWindowPos(&wndTopMost, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+    if (m_tool_tips.GetSafeHwnd() != nullptr)
+        m_tool_tips.SetWindowPos(&wndTopMost, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+}
+
+void CTaskBarDlg::DismissTooltips()
+{
+    if (m_tool_tips.GetSafeHwnd() != nullptr)
+        m_tool_tips.Pop();
+    if (m_rounded_tip.GetSafeHwnd() == nullptr)
+        return;
+    if (m_tooltip_tracking)
+    {
+        TRACKMOUSEEVENT tracking{ sizeof(TRACKMOUSEEVENT), TME_CANCEL | TME_HOVER | TME_LEAVE,
+            GetSafeHwnd(), 0 };
+        ::TrackMouseEvent(&tracking);
+        m_tooltip_tracking = false;
+    }
+    m_rounded_tip.ShowWindow(SW_HIDE);
+    KillTimer(TooltipAutoPopTimer);
+}
+
+void CTaskBarDlg::ShowRoundedTooltip()
+{
+    RECT taskbar{};
+    if (!::GetWindowRect(m_hTaskbar, &taskbar) && !::GetWindowRect(GetSafeHwnd(), &taskbar))
+        return;
+    if (DarkUi::PaintSmoothTooltip(GetSafeHwnd(), m_rounded_tip.GetSafeHwnd(), taskbar,
+        m_taskbar_on_top_or_bottom, m_tooltip_anchor, GetMouseTipsInfo()))
+        m_rounded_tip.ShowWindow(SW_SHOWNOACTIVATE);
+    else
+        m_rounded_tip.ShowWindow(SW_HIDE);
 }
 
 void CTaskBarDlg::UpdateToolTips()
 {
-    if (theApp.m_taskbar_data.show_tool_tip && IsWindow(m_tool_tips.GetSafeHwnd()))
+    if (!theApp.m_taskbar_data.show_tool_tip || m_menu_popuped || !IsWindowVisible())
     {
-        CString tip_info;
-        tip_info = GetMouseTipsInfo();
-        m_tool_tips.UpdateTipText(tip_info, this);
+        DismissTooltips();
+        return;
     }
+    if (m_rounded_tip.GetSafeHwnd() != nullptr && m_rounded_tip.IsWindowVisible())
+        ShowRoundedTooltip();
+    else if (m_tool_tips.GetSafeHwnd() != nullptr)
+        m_tool_tips.UpdateTipText(GetMouseTipsInfo(), this);
 }
 
 bool CTaskBarDlg::IsItemShow(DisplayItem item)
@@ -1130,9 +1171,14 @@ BOOL CTaskBarDlg::OnInitDialog()
     SetBackgroundColor(theApp.m_taskbar_data.back_color);
 
     //初始化鼠标提示
-    if (IsWindow(GetSafeHwnd()) && m_tool_tips.Create(this, TTS_ALWAYSTIP) && IsWindow(m_tool_tips.GetSafeHwnd()))
+    if (DarkUi::Enabled(theApp.m_win_version.GetBuildNumber()))
     {
-        DarkUi::ApplyToTooltip(m_tool_tips, theApp.m_win_version.GetBuildNumber());
+        m_rounded_tip.CreateEx(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW
+            | WS_EX_NOACTIVATE | WS_EX_TOPMOST, L"STATIC", nullptr, WS_POPUP,
+            0, 0, 0, 0, nullptr, nullptr);
+    }
+    else if (m_tool_tips.Create(this, TTS_ALWAYSTIP))
+    {
         m_tool_tips.SetMaxTipWidth(600);
         m_tool_tips.AddTool(this, _T(""));
         SetToolTipsTopMost();       //设置提示信息总是置顶
@@ -1169,7 +1215,7 @@ void CTaskBarDlg::OnRButtonUp(UINT nFlags, CPoint point)
 {
     // TODO: 在此添加消息处理程序代码和/或调用默认值
     m_menu_popuped = true;
-    m_tool_tips.Pop();
+    DismissTooltips();
     ITMPlugin* plugin{};
     bool is_plugin_item_clicked = (CheckClickedItem(point) && m_clicked_item.IsPlugin() && m_clicked_item.PluginItem() != nullptr);
     if (is_plugin_item_clicked)
@@ -1178,7 +1224,10 @@ void CTaskBarDlg::OnRButtonUp(UINT nFlags, CPoint point)
         if (plugin != nullptr && plugin->GetAPIVersion() >= 3)
         {
             if (m_clicked_item.PluginItem()->OnMouseEvent(IPluginItem::MT_RCLICKED, point.x, point.y, (void*)GetSafeHwnd(), IPluginItem::MF_TASKBAR_WND) != 0)
+            {
+                m_menu_popuped = false;
                 return;
+            }
         }
     }
 
@@ -1257,7 +1306,12 @@ void CTaskBarDlg::OnInitMenu(CMenu* pMenu)
 
 BOOL CTaskBarDlg::PreTranslateMessage(MSG* pMsg)
 {
-    // TODO: 在此添加专用代码和/或调用基类
+    if (m_rounded_tip.GetSafeHwnd() != nullptr
+        && (pMsg->message == WM_LBUTTONDOWN || pMsg->message == WM_RBUTTONDOWN
+            || pMsg->message == WM_MBUTTONDOWN || pMsg->message == WM_MOUSEWHEEL
+            || (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE)))
+        DismissTooltips();
+
     //屏蔽按回车键和ESC键退出
     if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE) return TRUE;
     if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_RETURN) return TRUE;
@@ -1287,9 +1341,42 @@ BOOL CTaskBarDlg::PreTranslateMessage(MSG* pMsg)
 
 void CTaskBarDlg::OnMouseMove(UINT nFlags, CPoint point)
 {
-    // TODO: 在此添加消息处理程序代码和/或调用默认值
-
+    if (m_rounded_tip.GetSafeHwnd() != nullptr && !m_tooltip_tracking && !m_menu_popuped
+        && theApp.m_taskbar_data.show_tool_tip && !(nFlags & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)))
+    {
+        TRACKMOUSEEVENT tracking{ sizeof(TRACKMOUSEEVENT), TME_HOVER | TME_LEAVE,
+            GetSafeHwnd(), ::GetDoubleClickTime() };
+        m_tooltip_tracking = ::TrackMouseEvent(&tracking) != FALSE;
+    }
     CDialogEx::OnMouseMove(nFlags, point);
+}
+
+void CTaskBarDlg::OnMouseHover(UINT nFlags, CPoint point)
+{
+    if (m_rounded_tip.GetSafeHwnd() != nullptr && !m_menu_popuped
+        && theApp.m_taskbar_data.show_tool_tip && !(nFlags & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)))
+    {
+        m_tooltip_anchor = point;
+        ClientToScreen(&m_tooltip_anchor);
+        ShowRoundedTooltip();
+        SetTimer(TooltipAutoPopTimer, ::GetDoubleClickTime() * 10, nullptr);
+    }
+    CDialogEx::OnMouseHover(nFlags, point);
+}
+
+void CTaskBarDlg::OnMouseLeave()
+{
+    m_tooltip_tracking = false;
+    DismissTooltips();
+    CDialogEx::OnMouseLeave();
+}
+
+void CTaskBarDlg::OnDestroy()
+{
+    DismissTooltips();
+    if (m_rounded_tip.GetSafeHwnd() != nullptr)
+        m_rounded_tip.DestroyWindow();
+    CDialogEx::OnDestroy();
 }
 
 void CTaskBarDlg::OnLButtonDblClk(UINT nFlags, CPoint point)
@@ -1336,14 +1423,17 @@ void CTaskBarDlg::OnTimer(UINT_PTR nIDEvent)
     if (nIDEvent == TASKBAR_TIMER)
     {
         if (m_menu_popuped)     //显示了右键菜单时，不显示鼠标提示
-        {
-            m_tool_tips.Pop();
-        }
+            DismissTooltips();
         
         //每秒钟重新计算窗口的宽度
         CalculateWindowSize();
     }
 
+    if (nIDEvent == TooltipAutoPopTimer)
+    {
+        m_rounded_tip.ShowWindow(SW_HIDE);
+        KillTimer(TooltipAutoPopTimer);
+    }
     CDialogEx::OnTimer(nIDEvent);
 }
 

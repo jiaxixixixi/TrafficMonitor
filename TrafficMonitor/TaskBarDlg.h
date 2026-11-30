@@ -24,7 +24,7 @@ public:
     CTaskBarDlg(CWnd* pParent = NULL);   // 标准构造函数
     virtual ~CTaskBarDlg();
 
-    CToolTipCtrl m_tool_tips;
+
 
     void ShowInfo(CDC* pDC); 	//将信息绘制到控件上
     void TryDrawStatusBar(IDrawCommon& drawer, const CRect& rect_bar, int usage_percent); //绘制CPU/内存状态条
@@ -147,6 +147,13 @@ protected:
 
     UINT m_taskbar_dpi{};//TaskBarDlg自身专用dpi
 
+    CToolTipCtrl m_tool_tips;
+    CWnd m_rounded_tip;
+    CPoint m_tooltip_anchor{};
+    bool m_tooltip_tracking{};
+    void ShowRoundedTooltip();
+    void DismissTooltips();
+
     CFont m_font;			//字体
 
     CDC* m_pDC{};		//窗口的DC，用来计算窗口的宽度
@@ -216,6 +223,9 @@ public:
     virtual BOOL PreTranslateMessage(MSG* pMsg);
     //afx_msg void OnSetFont();
     afx_msg void OnMouseMove(UINT nFlags, CPoint point);
+    afx_msg void OnMouseHover(UINT nFlags, CPoint point);
+    afx_msg void OnMouseLeave();
+    afx_msg void OnDestroy();
     afx_msg void OnLButtonDblClk(UINT nFlags, CPoint point);
     afx_msg void OnTimer(UINT_PTR nIDEvent);
     virtual BOOL OnCommand(WPARAM wParam, LPARAM lParam);
