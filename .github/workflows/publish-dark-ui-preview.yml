@@ -1,0 +1,51 @@
+name: Publish TrafficMonitor Dark UI preview
+
+on:
+  push:
+    branches: [release/1.8.6-taskbar-only.2]
+    paths: ['.github/workflows/publish-dark-ui-preview.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46344855039
+          name: TrafficMonitor-DarkUI-x64-full
+          path: dist
+      - name: Verify and publish the full x64 package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TM_SOURCE_COMMIT: '209d40dbedb39f270714358f83a539e73c43f1f4'
+          TM_ZIP_SHA256: 'EFA7CB6D86E6EF41F371B82FAE1C9C92400C578B4C7BD587F3C590D0AA818DE4'
+          TM_RELEASE_TAG: '1.8.6-taskbar-only.2'
+        run: |
+          $zip = 'dist/TrafficMonitor-DarkUI-x64-full.zip'
+          $actualHash = (Get-FileHash -LiteralPath $zip).Hash
+          $listedHash = (Get-Content -LiteralPath "$zip.sha256" -Raw).Trim().Split(' ')[0]
+          if ($actualHash -ne $env:TM_ZIP_SHA256 -or $actualHash -ne $listedHash) {
+            throw 'The tested package checksum differs'
+          }
+          $notes = @"
+          Windows x64 完整版，包含硬件监控支持。
+
+          - 修复双行布局开启正垂直间距后，上下柱状条超出绘制边界的问题。
+          - 在窗口内部留出间距，保持上下两行高度一致和原有的圆角半径。
+          - 沿用任务栏版的配置、插件和使用方式。
+          - ZIP 随附 SHA-256 校验文件。
+
+          构建提交：$env:TM_SOURCE_COMMIT
+          "@
+          Set-Content -LiteralPath release-notes.md -Value $notes -Encoding utf8
+          $releaseZip = 'dist/TrafficMonitor-TaskbarOnly-x64-full.zip'
+          Copy-Item -LiteralPath $zip -Destination $releaseZip
+          "$($actualHash.ToLowerInvariant())  TrafficMonitor-TaskbarOnly-x64-full.zip" | Set-Content -LiteralPath "$releaseZip.sha256" -Encoding ascii
+          gh release create $env:TM_RELEASE_TAG $releaseZip "$releaseZip.sha256" --repo $env:GITHUB_REPOSITORY --target $env:TM_SOURCE_COMMIT --prerelease --title 'TrafficMonitor 1.8.6 任务栏版 · 垂直间距修复（Windows x64）' --notes-file release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release publication failed' }
