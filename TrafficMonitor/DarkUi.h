@@ -111,7 +111,7 @@ namespace DarkUi
         return static_cast<BYTE>((covered * 255 + 8) / 16);
     }
 
-    inline bool PaintSmoothTooltip(HWND window, const CString& text)
+    inline bool PaintSmoothTooltip(HWND window, HWND popup, const CString& text)
     {
         RECT bounds{};
         RECT client{};
@@ -186,43 +186,24 @@ namespace DarkUi
                 }
             }
         }
-        const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_EXSTYLE);
-        if (!(style & WS_EX_LAYERED))
-            ::SetWindowLongPtrW(window, GWL_EXSTYLE, style | WS_EX_LAYERED);
+        POINT destination{ bounds.left, bounds.top };
         SIZE size{ width, height };
         POINT source{};
         BLENDFUNCTION blend{ AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
-        const bool painted = ::UpdateLayeredWindow(window, nullptr, nullptr, &size,
+        const bool painted = ::UpdateLayeredWindow(popup, nullptr, &destination, &size,
             memory.GetSafeHdc(), &source, 0, &blend, ULW_ALPHA) != FALSE;
-        if (!painted)
-            ::SetWindowLongPtrW(window, GWL_EXSTYLE, style & ~WS_EX_LAYERED);
         memory.SelectObject(previous);
         return painted;
     }
 
     struct TooltipVisual
     {
+        HWND popup{};
         CString text;
-        bool rendering{};
+        bool refresh_pending{};
     };
 
-    inline bool PresentTooltip(HWND window, TooltipVisual& visual)
-    {
-        if (visual.rendering)
-            return true;
-        visual.rendering = true;
-        const bool painted = PaintSmoothTooltip(window, visual.text);
-        visual.rendering = false;
-        if (painted)
-            ::ValidateRect(window, nullptr);
-        else
-        {
-            const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_EXSTYLE);
-            if (style & WS_EX_LAYERED)
-                ::SetWindowLongPtrW(window, GWL_EXSTYLE, style & ~WS_EX_LAYERED);
-        }
-        return painted;
-    }
+    inline constexpr UINT RefreshTooltip = WM_APP + 1;
 
     inline LRESULT CALLBACK TooltipSubclass(HWND window, UINT message, WPARAM wp, LPARAM lp,
         UINT_PTR id, DWORD_PTR data)
@@ -231,8 +212,18 @@ namespace DarkUi
         if (message == WM_NCDESTROY)
         {
             ::RemoveWindowSubclass(window, TooltipSubclass, id);
+            ::DestroyWindow(visual->popup);
             delete visual;
             return ::DefSubclassProc(window, message, wp, lp);
+        }
+        if (message == RefreshTooltip)
+        {
+            visual->refresh_pending = false;
+            if (::IsWindowVisible(window) && PaintSmoothTooltip(window, visual->popup, visual->text))
+                ::ShowWindow(visual->popup, SW_SHOWNOACTIVATE);
+            else
+                ::ShowWindow(visual->popup, SW_HIDE);
+            return 0;
         }
         if (message == TTM_UPDATETIPTEXTW)
         {
@@ -242,34 +233,21 @@ namespace DarkUi
             else
                 visual->text.Empty();
         }
-        const bool showing = (message == WM_WINDOWPOSCHANGING || message == WM_WINDOWPOSCHANGED)
-            && (reinterpret_cast<const WINDOWPOS*>(lp)->flags & SWP_SHOWWINDOW);
-        if (message == WM_WINDOWPOSCHANGING && showing && !visual->text.IsEmpty())
-        {
-            // Retry layering before showing if a previous frame used native fallback.
-            const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_EXSTYLE);
-            if (!(style & WS_EX_LAYERED))
-                ::SetWindowLongPtrW(window, GWL_EXSTYLE, style | WS_EX_LAYERED);
-        }
-        if (message == WM_WINDOWPOSCHANGED && showing)
-            PresentTooltip(window, *visual);
-        if (message == WM_PAINT)
-        {
-            if (!::IsWindowVisible(window))
-            {
-                ::ValidateRect(window, nullptr);
-                return 0;
-            }
-            if (PresentTooltip(window, *visual))
-                return 0;
-        }
 
         const LRESULT result = ::DefSubclassProc(window, message, wp, lp);
         if (message == WM_DPICHANGED)
             SetTooltipMargins(window);
-        if ((message == WM_DPICHANGED || message == TTM_UPDATETIPTEXTW)
-            && ::IsWindowVisible(window))
-            ::InvalidateRect(window, nullptr, FALSE);
+        if (message == WM_WINDOWPOSCHANGED || message == WM_SHOWWINDOW
+            || message == WM_DPICHANGED || message == TTM_UPDATETIPTEXTW)
+        {
+            if (!::IsWindowVisible(window))
+                ::ShowWindow(visual->popup, SW_HIDE);
+            else if (!visual->refresh_pending)
+            {
+                // The native control can reposition more than once while showing.
+                visual->refresh_pending = ::PostMessageW(window, RefreshTooltip, 0, 0) != FALSE;
+            }
+        }
         return result;
     }
 
@@ -279,21 +257,38 @@ namespace DarkUi
             return;
 
         const HWND window = tooltip.GetSafeHwnd();
-        // The tooltip ignores explicit colors while visual styles are active.
-        if (SUCCEEDED(::SetWindowTheme(window, L"", L"")))
+        if (FAILED(::SetWindowTheme(window, L"", L"")))
+            return;
+        tooltip.SetTipBkColor(TooltipBackground);
+        tooltip.SetTipTextColor(Text);
+        tooltip.ModifyStyle(0, TTS_NOANIMATE | TTS_NOFADE);
+        SetTooltipMargins(window);
+
+        std::unique_ptr<TooltipVisual> visual(new (std::nothrow) TooltipVisual);
+        if (!visual)
+            return;
+        visual->popup = ::CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT
+            | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+            L"STATIC", nullptr, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, AfxGetInstanceHandle(), nullptr);
+        if (visual->popup == nullptr)
+            return;
+        if (!::SetWindowSubclass(window, TooltipSubclass, 1, reinterpret_cast<DWORD_PTR>(visual.get())))
         {
-            tooltip.SetTipBkColor(TooltipBackground);
-            tooltip.SetTipTextColor(Text);
-            std::unique_ptr<TooltipVisual> visual(new (std::nothrow) TooltipVisual);
-            if (visual && ::SetWindowSubclass(window, TooltipSubclass, 1, reinterpret_cast<DWORD_PTR>(visual.get())))
-            {
-                visual.release();
-                tooltip.ModifyStyle(0, TTS_NOANIMATE | TTS_NOFADE);
-                // Keep the hidden control layered so its native rectangular frame cannot flash.
-                tooltip.ModifyStyleEx(0, WS_EX_LAYERED);
-                SetTooltipMargins(window);
-            }
+            ::DestroyWindow(visual->popup);
+            return;
         }
+
+        // Keep the native tooltip's hover tracking and layout, but clip all of its pixels.
+        const HRGN empty = ::CreateRectRgn(0, 0, 0, 0);
+        if (empty == nullptr || !::SetWindowRgn(window, empty, FALSE))
+        {
+            if (empty != nullptr)
+                ::DeleteObject(empty);
+            ::RemoveWindowSubclass(window, TooltipSubclass, 1);
+            ::DestroyWindow(visual->popup);
+            return;
+        }
+        visual.release();
     }
 
     inline void PaintTabs(HWND window, HDC dc, const RECT& bounds)
