@@ -1,6 +1,7 @@
 ﻿#include "stdafx.h"
 #include "IniHelper.h"
 #include "Common.h"
+#include <iterator>
 
 CIniHelper::CIniHelper(const wstring& file_path, bool force_utf8)
 {
@@ -8,38 +9,14 @@ CIniHelper::CIniHelper(const wstring& file_path, bool force_utf8)
     ifstream file_stream{ file_path };
     if (!file_stream.is_open())
         return;
-    // 获取文件大小
-    file_stream.seekg(0, std::ios::end);
-    size_t file_size = static_cast<size_t>(file_stream.tellg());
-    file_stream.seekg(0, std::ios::beg);
-    // 读取文件内容
-    string ini_str;
-    ini_str.resize(file_size + 1);
-    file_stream.read(&ini_str[0], file_size);
-    // 检查并添加末尾的空行
-    if (!ini_str.empty() && ini_str.back() != L'\n')
-        ini_str.push_back(L'\n');
-    bool is_utf8;
-    if (force_utf8)
-    {
-        is_utf8 = true;
-    }
-    else
-    {
-        //判断文件是否是utf8编码
-        if (ini_str.size() >= 3 && ini_str[0] == -17 && ini_str[1] == -69 && ini_str[2] == -65)
-        {
-            //如果有UTF8的BOM，则删除BOM
-            is_utf8 = true;
-            ini_str = ini_str.substr(3);
-        }
-        else
-        {
-            is_utf8 = false;
-        }
-    }
-    //转换成Unicode
-    m_ini_str = CCommon::StrToUnicode(ini_str.c_str(), is_utf8);
+    // Text mode keeps the internal representation LF-only on Windows.
+    string ini_str{ std::istreambuf_iterator<char>{file_stream}, std::istreambuf_iterator<char>{} };
+    const bool has_bom = ini_str.compare(0, 3, "\xEF\xBB\xBF") == 0;
+    if (has_bom)
+        ini_str.erase(0, 3);
+    if (!ini_str.empty() && ini_str.back() != '\n')
+        ini_str.push_back('\n');
+    m_ini_str = CCommon::StrToUnicode(ini_str.c_str(), force_utf8 || has_bom);
 }
 
 CIniHelper::CIniHelper(UINT id, bool is_utf8)
