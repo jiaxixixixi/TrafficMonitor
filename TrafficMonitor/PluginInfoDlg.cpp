@@ -5,6 +5,7 @@
 #include "TrafficMonitor.h"
 #include "PluginInfoDlg.h"
 #include "FilePathHelper.h"
+#include "DarkUi.h"
 
 
 // CPluginInfoDlg 对话框
@@ -113,6 +114,8 @@ BOOL CPluginInfoDlg::OnInitDialog()
     m_info_list.GetToolTips()->SetWindowPos(&wndTopMost, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
 
     CCommon::LoadMenuResource(m_menu, IDR_INFO_MENU); //装载右键菜单
+
+    DarkUi::ApplyAdaptiveSettings(GetSafeHwnd(), theApp.m_win_version.GetBuildNumber());
 
     return TRUE;  // return TRUE unless you set the focus to a control
                   // 异常: OCX 属性页应返回 FALSE
