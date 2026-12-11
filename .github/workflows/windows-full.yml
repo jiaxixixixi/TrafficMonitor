@@ -2,7 +2,7 @@ name: Windows x64 full build
 
 on:
   push:
-    branches: [win11-side-modern-icons]
+    branches: [win11-side-modern-icons, fix/plugin-manager-dark-mode]
     paths:
       - '.github/workflows/windows-full.yml'
       - 'TrafficMonitor.sln'
