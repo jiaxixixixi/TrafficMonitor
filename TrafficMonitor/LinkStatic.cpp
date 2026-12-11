@@ -2,6 +2,7 @@
 
 #include "stdafx.h"
 #include "TrafficMonitor.h"
+#include "DarkUi.h"
 #include "LinkStatic.h"
 
 
@@ -133,23 +134,26 @@ void CLinkStatic::OnPaint()
         m_hover_font.CreateFontIndirect(&lf);
     }
 
+    const bool dark = DarkUi::IsDarkSettingsWindow(::GetParent(GetSafeHwnd()));
     if (IsLinkValid())
     {
         if (m_bHot)
             dc.SelectObject(&m_hover_font);
         else
             dc.SelectObject(GetFont());
-        dc.SetTextColor(GetSysColor(COLOR_HOTLIGHT));
+        dc.SetTextColor(dark ? DarkUi::Accent : GetSysColor(COLOR_HOTLIGHT));
     }
     else
     {
         dc.SelectObject(GetFont());
+        if (dark)
+            dc.SetTextColor(DarkUi::Text);
     }
 	dc.SetBkMode(TRANSPARENT);
 	CRect rect;
 	this->GetClientRect(&rect);
 	//画背景
-	dc.FillSolidRect(rect, m_back_color);
+	dc.FillSolidRect(rect, dark ? DarkUi::Background : m_back_color);
 	///输出文字
     CString text;
     GetWindowText(text);

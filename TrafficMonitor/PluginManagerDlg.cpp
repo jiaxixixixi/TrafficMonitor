@@ -207,6 +207,8 @@ BOOL CPluginManagerDlg::OnInitDialog()
     SetButtonIcon(IDC_PLUGIN_INFO_BUTTON, theApp.GetMenuIcon(IDI_INFO));
     SetButtonIcon(IDC_OPTINS_BUTTON, theApp.GetMenuIcon(IDI_SETTINGS));
 
+    DarkUi::ApplyAdaptiveSettings(GetSafeHwnd(), theApp.m_win_version.GetBuildNumber());
+
     return TRUE;  // return TRUE unless you set the focus to a control
                   // 异常: OCX 属性页应返回 FALSE
 }

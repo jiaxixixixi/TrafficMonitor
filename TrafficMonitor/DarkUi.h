@@ -357,7 +357,7 @@ namespace DarkUi
             ::DrawFocusRect(dc, &bounds);
     }
 
-    enum class SettingsPaint : DWORD_PTR { Native, Tab, Button, Dialog };
+    enum class SettingsPaint : DWORD_PTR { Native, Tab, Button, Dialog, ListView };
 
     inline LRESULT CALLBACK SettingsSubclass(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
         UINT_PTR id, DWORD_PTR data)
@@ -366,6 +366,19 @@ namespace DarkUi
         const bool custom_control = control == SettingsPaint::Tab || control == SettingsPaint::Button;
         if (message == WM_NCDESTROY)
             ::RemoveWindowSubclass(window, SettingsSubclass, id);
+
+        if (message == WM_NOTIFY && control == SettingsPaint::ListView)
+        {
+            const auto* notification = reinterpret_cast<const NMHDR*>(lParam);
+            if (notification->code == NM_CUSTOMDRAW && notification->hwndFrom == ListView_GetHeader(window))
+            {
+                const auto* draw = reinterpret_cast<const NMCUSTOMDRAW*>(notification);
+                if (draw->dwDrawStage == CDDS_PREPAINT)
+                    return CDRF_NOTIFYITEMDRAW;
+                if (draw->dwDrawStage == CDDS_ITEMPREPAINT)
+                    ::SetTextColor(draw->hdc, Text);
+            }
+        }
 
         if (message == WM_CTLCOLORDLG)
             return reinterpret_cast<LRESULT>(SurfaceBrush(false));
@@ -411,6 +424,13 @@ namespace DarkUi
         return ::DefSubclassProc(window, message, wParam, lParam);
     }
 
+    inline bool IsDarkSettingsWindow(HWND window)
+    {
+        DWORD_PTR data{};
+        return ::GetWindowSubclass(window, SettingsSubclass, 1, &data)
+            && data == static_cast<DWORD_PTR>(SettingsPaint::Dialog);
+    }
+
     inline void ThemeSettingsWindow(HWND window, bool root, bool dark)
     {
         using AllowDarkForWindow = BOOL (WINAPI*)(HWND, BOOL);
@@ -420,10 +440,14 @@ namespace DarkUi
             allowDark(window, dark);
 
         const bool combo = IsClass(window, L"ComboBox");
-        ::SetWindowTheme(window, dark
-            ? (combo || IsClass(window, L"Edit") ? L"DarkMode_CFD" : L"DarkMode_Explorer")
-            : nullptr, nullptr);
+        const wchar_t* theme = L"DarkMode_Explorer";
+        if (combo || IsClass(window, L"Edit"))
+            theme = L"DarkMode_CFD";
+        else if (IsClass(window, WC_HEADERW))
+            theme = L"DarkMode_ItemsView";
+        ::SetWindowTheme(window, dark ? theme : nullptr, nullptr);
         const auto style = ::GetWindowLongPtrW(window, GWL_STYLE);
+        const bool list_view = IsClass(window, WC_LISTVIEWW);
         const bool tab = IsClass(window, WC_TABCONTROLW);
         const bool button = IsClass(window, L"Button") && (style & BS_TYPEMASK) != BS_OWNERDRAW
             && !(style & BS_BITMAP);
@@ -439,6 +463,8 @@ namespace DarkUi
             paint = SettingsPaint::Button;
         else if (dialog)
             paint = SettingsPaint::Dialog;
+        else if (list_view)
+            paint = SettingsPaint::ListView;
         if (!dark)
             ::RemoveWindowSubclass(window, SettingsSubclass, 1);
         else if (paint != SettingsPaint::Native || combo)
@@ -448,6 +474,12 @@ namespace DarkUi
             TreeView_SetBkColor(window, dark ? Field : CLR_DEFAULT);
             TreeView_SetTextColor(window, dark ? Text : CLR_DEFAULT);
             TreeView_SetLineColor(window, dark ? Border : CLR_DEFAULT);
+        }
+        if (list_view)
+        {
+            ListView_SetBkColor(window, dark ? Field : ::GetSysColor(COLOR_WINDOW));
+            ListView_SetTextBkColor(window, CLR_NONE);
+            ListView_SetTextColor(window, dark ? Text : ::GetSysColor(COLOR_WINDOWTEXT));
         }
         if (combo)
         {
