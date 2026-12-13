@@ -813,7 +813,6 @@
     <ClInclude Include="DrawCommon.h" />
     <ClInclude Include="GeneralSettingsDlg.h" />
     <ClInclude Include="HistoryTrafficDlg.h" />
-    <ClInclude Include="IconSelectDlg.h" />
     <ClInclude Include="IniHelper.h" />
     <ClInclude Include="HistoryTrafficListCtrl.h" />
     <ClInclude Include="ListCtrlEx.h" />
@@ -906,7 +905,6 @@
     <ClCompile Include="DrawCommon.cpp" />
     <ClCompile Include="GeneralSettingsDlg.cpp" />
     <ClCompile Include="HistoryTrafficDlg.cpp" />
-    <ClCompile Include="IconSelectDlg.cpp" />
     <ClCompile Include="IniHelper.cpp" />
     <ClCompile Include="HistoryTrafficListCtrl.cpp" />
     <ClCompile Include="ListCtrlEx.cpp" />
@@ -996,6 +994,9 @@
     <Image Include="res\about_background_hd.bmp" />
     <Image Include="res\bitmap3.bmp" />
     <Image Include="res\menu_icon\close.ico" />
+    <Image Include="res\menu_icon\faq.ico" />
+    <Image Include="res\menu_icon\changelog.ico" />
+    <Image Include="res\menu_icon\update.ico" />
     <Image Include="res\menu_icon\connection.ico" />
     <Image Include="res\menu_icon\exit.ico" />
     <Image Include="res\menu_icon\help.ico" />

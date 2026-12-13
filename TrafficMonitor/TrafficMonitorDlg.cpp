@@ -17,6 +17,7 @@
 #include "WineTaskbarDlg.h"
 #include "TaskbarHelper.h"
 #include "DarkUi.h"
+#include "WIC.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -86,7 +87,6 @@ BEGIN_MESSAGE_MAP(CTrafficMonitorDlg, CDialog)
     ON_REGISTERED_MESSAGE(m_WM_TASKBARCREATED, &CTrafficMonitorDlg::OnTaskBarCreated)
     ON_COMMAND(ID_TRAFFIC_HISTORY, &CTrafficMonitorDlg::OnTrafficHistory)
     ON_COMMAND(ID_OPTIONS, &CTrafficMonitorDlg::OnOptions)
-    ON_COMMAND(ID_CHANGE_NOTIFY_ICON, &CTrafficMonitorDlg::OnChangeNotifyIcon)
     ON_COMMAND(ID_CHECK_UPDATE, &CTrafficMonitorDlg::OnCheckUpdate)
     ON_MESSAGE(WM_TASKBAR_MENU_POPED_UP, &CTrafficMonitorDlg::OnTaskbarMenuPopedUp)
     ON_WM_QUERYENDSESSION()
@@ -1526,9 +1526,15 @@ LRESULT CTrafficMonitorDlg::OnNotifyIcon(WPARAM, LPARAM message)
 
     CMenu* menu = theApp.m_tray_menu.GetSubMenu(0);
     SetConnectionMenuState(menu->GetSubMenu(0));
-    menu->ModifyMenu(ID_SHOW_TASK_BAR_WND, MF_BYCOMMAND | MF_STRING, ID_SHOW_TASK_BAR_WND,
-        theApp.m_str_table.LoadMenuText(theApp.m_cfg_data.m_show_task_bar_wnd
-            ? L"TXT_CLOSE_TASKBAR_WINDOW" : L"TXT_SHOW_TASKBAR_WINDOW").c_str());
+    const bool visible = theApp.m_cfg_data.m_show_task_bar_wnd;
+    const auto& label = theApp.m_str_table.LoadMenuText(visible
+        ? L"TXT_CLOSE_TASKBAR_WINDOW" : L"TXT_SHOW_TASKBAR_WINDOW");
+    MENUITEMINFOW info{ sizeof(MENUITEMINFOW) };
+    info.fMask = MIIM_STRING;
+    info.dwTypeData = const_cast<LPWSTR>(label.c_str());
+    ::SetMenuItemInfoW(menu->GetSafeHmenu(), ID_SHOW_TASK_BAR_WND, FALSE, &info);
+    CMenuIcon::AddIconToMenuItem(menu->GetSafeHmenu(), ID_SHOW_TASK_BAR_WND, FALSE,
+        theApp.GetMenuIcon(visible ? IDI_CLOSE : IDI_TASKBAR_WINDOW));
     CPoint cursor;
     ::GetCursorPos(&cursor);
     SetForegroundWindow();
@@ -1668,28 +1674,6 @@ void CTrafficMonitorDlg::OnOptions()
 
 
 //通过任务栏窗口的右键菜单打开“选项”对话框
-
-
-void CTrafficMonitorDlg::OnChangeNotifyIcon()
-{
-    // TODO: 在此添加命令处理程序代码
-    CIconSelectDlg dlg(theApp.m_cfg_data.m_notify_icon_selected);
-    dlg.SetAutoAdaptNotifyIcon(theApp.m_cfg_data.m_notify_icon_auto_adapt);
-    if (dlg.DoModal() == IDOK)
-    {
-        theApp.m_cfg_data.m_notify_icon_selected = dlg.GetIconSelected();
-        theApp.m_cfg_data.m_notify_icon_auto_adapt = dlg.AutoAdaptNotifyIcon();
-        m_ntIcon.hIcon = theApp.m_notify_icons[theApp.m_cfg_data.m_notify_icon_selected];
-        if (theApp.m_cfg_data.m_notify_icon_auto_adapt)
-            theApp.AutoSelectNotifyIcon();
-        if (theApp.m_general_data.show_notify_icon)
-        {
-            DeleteNotifyIcon();
-            AddNotifyIcon();
-        }
-        theApp.SaveConfig();
-    }
-}
 
 
 void CTrafficMonitorDlg::OnCheckUpdate()

@@ -23,7 +23,6 @@
 #define IDB_ABOUT_BACKGROUND_HD         157
 #define IDI_NOFITY_ICON2                158
 #define IDI_NOFITY_ICON3                159
-#define IDD_ICON_SELECT_DIALOG          160
 #define IDB_NOTIFY_ICON_PREVIEW         162
 #define IDD_TASKBAR_COLOR_DIALOG        165
 #define IDD_HISTORY_TRAFFIC_LIST_DIALOG 168
@@ -46,6 +45,9 @@
 #define IDI_SETTINGS                    315
 #define IDI_STATISTICS                  316
 #define IDI_CLOSE                       317
+#define IDI_FAQ                         349
+#define IDI_CHANGELOG                   350
+#define IDI_UPDATE                      351
 #define IDI_CONNECTION                  320
 #define IDI_TASKBAR_WINDOW              323
 #define IDI_NOTIFY                      324
@@ -368,7 +370,6 @@
 #define ID_USE_LINEAR_SCALE             32836
 #define ID_USE_LOG_SCALE                32837
 #define ID_32838                        32838
-#define ID_CHANGE_NOTIFY_ICON           32839
 #define ID_32840                        32840
 #define ID_32842                        32842
 #define ID_32843                        32843
@@ -419,7 +420,7 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        349
+#define _APS_NEXT_RESOURCE_VALUE        352
 #define _APS_NEXT_COMMAND_VALUE         33666
 #define _APS_NEXT_CONTROL_VALUE         1223
 #define _APS_NEXT_SYMED_VALUE           101

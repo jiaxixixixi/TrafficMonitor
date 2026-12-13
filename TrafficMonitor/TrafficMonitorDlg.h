@@ -12,7 +12,6 @@
 #include "TaskBarDlg.h"
 #include "HistoryTrafficDlg.h"
 #include "OptionsDlg.h"
-#include "IconSelectDlg.h"
 #include "DrawCommon.h"
 #include "IniHelper.h"
 #include "LinkStatic.h"
@@ -158,7 +157,6 @@ public:
     afx_msg LRESULT OnTaskBarCreated(WPARAM wParam, LPARAM lParam);
     afx_msg void OnTrafficHistory();
     afx_msg void OnOptions();
-    afx_msg void OnChangeNotifyIcon();
     afx_msg void OnCheckUpdate();
 protected:
     afx_msg LRESULT OnTaskbarMenuPopedUp(WPARAM wParam, LPARAM lParam);

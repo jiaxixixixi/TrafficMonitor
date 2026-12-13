@@ -679,7 +679,6 @@ void CTrafficMonitorApp::InitMenuResourse()
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_NETWORK_INFO, FALSE, GetMenuIcon(IDI_INFO));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_TRAFFIC_HISTORY, FALSE, GetMenuIcon(IDI_STATISTICS));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_DISPLAY_SETTINGS, FALSE, GetMenuIcon(IDI_ITEM));
-        CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_SHOW_TASK_BAR_WND, FALSE, GetMenuIcon(IDI_CLOSE));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_OPEN_TASK_MANAGER, FALSE, GetMenuIcon(IDI_TASK_MANAGER));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_OPTIONS, FALSE, GetMenuIcon(IDI_SETTINGS));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_PLUGIN_MANAGE, FALSE, GetMenuIcon(IDI_PLUGINS));
@@ -691,11 +690,13 @@ void CTrafficMonitorApp::InitMenuResourse()
                 CMenuIcon::AddIconToMenuItem(popup->GetSafeHmenu(), index, TRUE, GetMenuIcon(IDI_HELP));
         }
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_HELP, FALSE, GetMenuIcon(IDI_HELP));
+        CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_FREQUENTY_ASKED_QUESTIONS, FALSE, GetMenuIcon(IDI_FAQ));
+        CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_UPDATE_LOG, FALSE, GetMenuIcon(IDI_CHANGELOG));
+        CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_CHECK_UPDATE, FALSE, GetMenuIcon(IDI_UPDATE));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_APP_ABOUT, FALSE, GetMenuIcon(IDR_MAINFRAME));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_APP_EXIT, FALSE, GetMenuIcon(IDI_EXIT));
     };
     addMenuIcons(m_tray_menu);
-    CMenuIcon::AddIconToMenuItem(m_tray_menu.GetSafeHmenu(), ID_CHANGE_NOTIFY_ICON, FALSE, GetMenuIcon(IDI_NOTIFY));
     addMenuIcons(m_taskbar_menu);
     addMenuIcons(m_taskbar_menu_plugin);
 
