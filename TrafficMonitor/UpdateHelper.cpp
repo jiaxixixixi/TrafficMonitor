@@ -10,27 +10,27 @@
 
 namespace
 {
-    constexpr char CurrentRelease[] = "1.8.6-taskbar-only.19";
+    constexpr char CurrentRelease[] = TM_RELEASE_VERSION;
     constexpr wchar_t ReleaseFeed[] = L"https://github.com/jiaxixixixi/TrafficMonitor/releases.atom";
     constexpr std::string_view ReleasePage = "https://github.com/jiaxixixixi/TrafficMonitor/releases/tag/";
-    constexpr std::string_view ChannelSeparator = "-taskbar-only.";
-    using ReleaseVersion = std::array<unsigned int, 4>;
+    using ReleaseVersion = std::array<unsigned int, 3>;
 
+    // Stable builds follow exact major.minor.patch tags, ignoring prereleases.
     std::optional<ReleaseVersion> ParseReleaseVersion(std::string_view tag)
     {
         ReleaseVersion version{};
         for (size_t i = 0; i < version.size(); ++i)
         {
-            const auto separator = (i == 2) ? ChannelSeparator : std::string_view(".");
-            const size_t end = (i == 3) ? tag.size() : tag.find(separator);
-            if (end == 0 || end == std::string_view::npos)
+            const bool final = i + 1 == version.size();
+            const auto end = final ? tag.size() : tag.find('.');
+            if (end == 0 || end == std::string_view::npos || (end > 1 && tag.front() == '0'))
                 return std::nullopt;
             const auto* last = tag.data() + end;
             const auto result = std::from_chars(tag.data(), last, version[i]);
             if (result.ec != std::errc{} || result.ptr != last)
                 return std::nullopt;
-            if (i != 3)
-                tag.remove_prefix(end + separator.size());
+            if (!final)
+                tag.remove_prefix(end + 1);
         }
         return version;
     }
