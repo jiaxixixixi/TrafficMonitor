@@ -54,5 +54,6 @@ public:
     afx_msg void OnBnClickedRestoreDefaultButton();
     afx_msg void OnLbnSelchangeList1();
     afx_msg void OnCheckChanged();
+    afx_msg void OnDrawItem(int id, LPDRAWITEMSTRUCT item);
     virtual void OnOK();
 };

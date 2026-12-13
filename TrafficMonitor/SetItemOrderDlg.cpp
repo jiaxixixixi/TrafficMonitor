@@ -60,6 +60,7 @@ void CSetItemOrderDlg::DoDataExchange(CDataExchange* pDX)
 
 
 BEGIN_MESSAGE_MAP(CSetItemOrderDlg, CBaseDialog)
+    ON_WM_DRAWITEM()
     ON_BN_CLICKED(IDC_MOVE_UP_BUTTON, &CSetItemOrderDlg::OnBnClickedMoveUpButton)
     ON_BN_CLICKED(IDC_MOVE_DOWN_BUTTON, &CSetItemOrderDlg::OnBnClickedMoveDownButton)
     ON_BN_CLICKED(IDC_RESTORE_DEFAULT_BUTTON, &CSetItemOrderDlg::OnBnClickedRestoreDefaultButton)
@@ -85,6 +86,52 @@ BOOL CSetItemOrderDlg::OnInitDialog()
     DarkUi::ApplyAdaptiveSettings(GetSafeHwnd(), theApp.m_win_version.GetBuildNumber());
     return TRUE;  // return TRUE unless you set the focus to a control
                   // 异常: OCX 属性页应返回 FALSE
+}
+
+void CSetItemOrderDlg::OnDrawItem(int id, LPDRAWITEMSTRUCT item)
+{
+    // CCheckListBox normally paints rows with system window colors.
+    if (id != IDC_LIST1 || !DarkUi::IsDarkSettingsWindow(GetSafeHwnd()))
+    {
+        CBaseDialog::OnDrawItem(id, item);
+        return;
+    }
+
+    CDC* dc = CDC::FromHandle(item->hDC);
+    const int saved = dc->SaveDC();
+    CRect row(item->rcItem);
+    dc->FillSolidRect(row, (item->itemState & ODS_SELECTED) ? RGB(48, 76, 103) : DarkUi::Field);
+    if (item->itemID < static_cast<UINT>(m_list_ctrl.GetCount()))
+    {
+        const int index = static_cast<int>(item->itemID);
+        const bool checked = m_list_ctrl.GetCheck(index) != 0;
+        const int size = DPI(13);
+        CRect box(CPoint(row.left + DPI(2), row.CenterPoint().y - size / 2), CSize(size, size));
+        dc->FillSolidRect(box, checked ? DarkUi::Accent : DarkUi::DisabledText);
+        box.DeflateRect(DPI(1), DPI(1));
+        if (checked)
+        {
+            CPen pen(PS_SOLID, DPI(2), DarkUi::Background);
+            auto old = dc->SelectObject(&pen);
+            dc->MoveTo(box.left + DPI(1), box.CenterPoint().y);
+            dc->LineTo(box.left + DPI(4), box.bottom - DPI(2));
+            dc->LineTo(box.right - DPI(1), box.top + DPI(2));
+            dc->SelectObject(old);
+        }
+        else
+            dc->FillSolidRect(box, DarkUi::Field);
+
+        CString label;
+        m_list_ctrl.GetText(index, label);
+        dc->SetBkMode(TRANSPARENT);
+        dc->SetTextColor((item->itemState & ODS_DISABLED) ? DarkUi::DisabledText : DarkUi::Text);
+        CRect textRect(row);
+        textRect.left += DPI(20);
+        dc->DrawText(label, textRect, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+    }
+    if ((item->itemState & (ODS_FOCUS | ODS_NOFOCUSRECT)) == ODS_FOCUS)
+        dc->DrawFocusRect(row);
+    dc->RestoreDC(saved);
 }
 
 void CSetItemOrderDlg::ShowItem()
