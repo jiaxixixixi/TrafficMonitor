@@ -3,6 +3,7 @@
 
 #include "stdafx.h"
 #include "TrafficMonitor.h"
+#include "DarkUi.h"
 #include "HistoryTrafficCalendarDlg.h"
 #include "afxdialogex.h"
 #include "DrawCommonHelper.h"
@@ -208,7 +209,9 @@ void CHistoryTrafficCalendarDlg::OnPaint()
     //绘图
     CDrawCommon draw;
     draw.Create(draw_double_buffer.GetMemDC(), this);
-    draw.FillRect(CRect(0, 0, m_draw_rect.Width(), m_draw_rect.Height()), RGB(255, 255, 255));      //填充白色背景色
+    const bool dark = DarkUi::IsDarkSettingsWindow(GetSafeHwnd());
+    const COLORREF background = dark ? DarkUi::Background : RGB(255, 255, 255);
+    draw.FillRect(CRect(0, 0, m_draw_rect.Width(), m_draw_rect.Height()), background);
     CRect rect{};
     rect.left = 0;
     rect.top = 0;
@@ -243,16 +246,16 @@ void CHistoryTrafficCalendarDlg::OnPaint()
             if (IsWeekend(j))       //是周末时
             {
                 if ((i + j) % 2 == 0)
-                    draw.SetBackColor(RGB(250, 234, 234));
+                    draw.SetBackColor(dark ? RGB(71, 46, 50) : RGB(250, 234, 234));
                 else
-                    draw.SetBackColor(RGB(252, 242, 242));
+                    draw.SetBackColor(dark ? RGB(54, 40, 44) : RGB(252, 242, 242));
             }
             else
             {
                 if ((i + j) % 2 == 0)
-                    draw.SetBackColor(RGB(226, 241, 254));
+                    draw.SetBackColor(dark ? RGB(40, 55, 69) : RGB(226, 241, 254));
                 else
-                    draw.SetBackColor(RGB(236, 246, 254));
+                    draw.SetBackColor(dark ? RGB(36, 46, 56) : RGB(236, 246, 254));
             }
             draw.FillRectWithBackColor(rect);
             //绘制格子上的日期的数字
@@ -260,9 +263,9 @@ void CHistoryTrafficCalendarDlg::OnPaint()
             day_rect.bottom -= (rect.Height() / 2);
             COLORREF text_color;
             if (IsWeekend(j))
-                text_color = RGB(131, 29, 28);
+                text_color = dark ? RGB(255, 180, 180) : RGB(131, 29, 28);
             else
-                text_color = RGB(0, 57, 107);
+                text_color = dark ? RGB(203, 227, 252) : RGB(0, 57, 107);
             if (m_calendar[i][j].day != 0)
                 draw.DrawWindowText(day_rect, CCommon::IntToString(m_calendar[i][j].day), text_color, IDrawCommon::Alignment::CENTER, true);
             //在今天的日期上画一个矩形框
@@ -298,7 +301,7 @@ void CHistoryTrafficCalendarDlg::OnPaint()
         }
     }
 
-    const COLORREF text_color{ RGB(0, 57, 107) };
+    const COLORREF text_color{ dark ? RGB(203, 227, 252) : RGB(0, 57, 107) };
     //画当前月总流量
     CString info;
     info.Format(_T("%s %s (%s: %s, %s: %s)"), CCommon::LoadText(IDS_CURRENT_MONTH_TOTAL_TRAFFIC),
@@ -311,7 +314,7 @@ void CHistoryTrafficCalendarDlg::OnPaint()
     info_rect.top = height * (CALENDAR_HEIGHT + 1) + theApp.DPI(5);
     info_rect.right = info_rect.left + m_draw_rect.Width();
     info_rect.bottom = info_rect.top + theApp.DPI(36);
-    draw.SetBackColor(RGB(255, 255, 255));
+    draw.SetBackColor(background);
     draw.DrawWindowText(info_rect, info, text_color, IDrawCommon::Alignment::LEFT, true, true);
 
     //画图例

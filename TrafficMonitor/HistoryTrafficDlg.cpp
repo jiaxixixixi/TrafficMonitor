@@ -3,6 +3,7 @@
 
 #include "stdafx.h"
 #include "TrafficMonitor.h"
+#include "DarkUi.h"
 #include "HistoryTrafficDlg.h"
 #include "afxdialogex.h"
 
@@ -85,6 +86,7 @@ BOOL CHistoryTrafficDlg::OnInitDialog()
     }
     m_tab.SetCurFocus(m_tab_selected);
 
+    DarkUi::ApplyAdaptiveSettings(GetSafeHwnd(), theApp.m_win_version.GetBuildNumber());
     return TRUE;  // return TRUE unless you set the focus to a control
                   // 异常: OCX 属性页应返回 FALSE
 }

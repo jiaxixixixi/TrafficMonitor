@@ -58,7 +58,7 @@ void CHistoryTrafficListCtrl::OnNMCustomdraw(NMHDR *pNMHDR, LRESULT *pResult)
                     //填充背景
                     draw_rect = item_rect;
                     draw_rect.MoveToXY(0, 0);
-                    draw_double_buffer.GetMemDC()->FillSolidRect(draw_rect, GetSysColor(COLOR_WINDOW));
+                    draw_double_buffer.GetMemDC()->FillSolidRect(draw_rect, GetBkColor());
                     if (draw_rect.Height() > 2 * m_margin)
                     {
                         draw_rect.top += m_margin;

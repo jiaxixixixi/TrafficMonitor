@@ -3,6 +3,7 @@
 
 #include "stdafx.h"
 #include "TrafficMonitor.h"
+#include "DarkUi.h"
 #include "NetworkInfoDlg.h"
 #include "afxdialogex.h"
 
@@ -297,6 +298,7 @@ BOOL CNetworkInfoDlg::OnInitDialog()
 
     SetTimer(CONNECTION_DETAIL_TIMER, 1000, NULL);
 
+    DarkUi::ApplyAdaptiveSettings(GetSafeHwnd(), theApp.m_win_version.GetBuildNumber());
     return TRUE;  // return TRUE unless you set the focus to a control
                   // 异常: OCX 属性页应返回 FALSE
 }

@@ -1527,8 +1527,8 @@ LRESULT CTrafficMonitorDlg::OnNotifyIcon(WPARAM, LPARAM message)
     CMenu* menu = theApp.m_tray_menu.GetSubMenu(0);
     SetConnectionMenuState(menu->GetSubMenu(0));
     menu->ModifyMenu(ID_SHOW_TASK_BAR_WND, MF_BYCOMMAND | MF_STRING, ID_SHOW_TASK_BAR_WND,
-        CCommon::LoadText(theApp.m_cfg_data.m_show_task_bar_wnd
-            ? L"TXT_CLOSE_TASKBAR_WINDOW" : L"TXT_SHOW_TASKBAR_WINDOW"));
+        theApp.m_str_table.LoadMenuText(theApp.m_cfg_data.m_show_task_bar_wnd
+            ? L"TXT_CLOSE_TASKBAR_WINDOW" : L"TXT_SHOW_TASKBAR_WINDOW").c_str());
     CPoint cursor;
     ::GetCursorPos(&cursor);
     SetForegroundWindow();

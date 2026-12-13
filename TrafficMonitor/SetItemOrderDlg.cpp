@@ -3,6 +3,7 @@
 
 #include "stdafx.h"
 #include "TrafficMonitor.h"
+#include "DarkUi.h"
 #include "SetItemOrderDlg.h"
 #include "afxdialogex.h"
 
@@ -81,6 +82,7 @@ BOOL CSetItemOrderDlg::OnInitDialog()
     EnableCtrl(-1);
     ShowItem();
 
+    DarkUi::ApplyAdaptiveSettings(GetSafeHwnd(), theApp.m_win_version.GetBuildNumber());
     return TRUE;  // return TRUE unless you set the focus to a control
                   // 异常: OCX 属性页应返回 FALSE
 }
