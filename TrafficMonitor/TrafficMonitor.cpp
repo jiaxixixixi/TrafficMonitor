@@ -683,18 +683,6 @@ void CTrafficMonitorApp::InitMenuResourse()
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_OPEN_TASK_MANAGER, FALSE, GetMenuIcon(IDI_TASK_MANAGER));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_OPTIONS, FALSE, GetMenuIcon(IDI_SETTINGS));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_PLUGIN_MANAGE, FALSE, GetMenuIcon(IDI_PLUGINS));
-        auto popup = menu.GetSubMenu(0);
-        for (int index = 0; index < popup->GetMenuItemCount(); ++index)
-        {
-            auto submenu = popup->GetSubMenu(index);
-            if (submenu != nullptr && CCommon::GetMenuItemPosition(submenu, ID_HELP) >= 0)
-                CMenuIcon::AddIconToMenuItem(popup->GetSafeHmenu(), index, TRUE, GetMenuIcon(IDI_HELP));
-        }
-        CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_HELP, FALSE, GetMenuIcon(IDI_HELP));
-        CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_FREQUENTY_ASKED_QUESTIONS, FALSE, GetMenuIcon(IDI_FAQ));
-        CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_UPDATE_LOG, FALSE, GetMenuIcon(IDI_CHANGELOG));
-        CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_CHECK_UPDATE, FALSE, GetMenuIcon(IDI_UPDATE));
-        CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_APP_ABOUT, FALSE, GetMenuIcon(IDR_MAINFRAME));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_APP_EXIT, FALSE, GetMenuIcon(IDI_EXIT));
     };
     addMenuIcons(m_tray_menu);

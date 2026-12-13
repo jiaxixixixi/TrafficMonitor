@@ -1275,7 +1275,6 @@ void CTaskBarDlg::OnInitMenu(CMenu* pMenu)
     // TODO: 在此处添加消息处理程序代码
 
     pMenu->EnableMenuItem(ID_SELECT_ALL_CONNECTION, MF_BYCOMMAND | (theApp.m_general_data.show_all_interface ? MF_GRAYED : MF_ENABLED));
-    pMenu->EnableMenuItem(ID_CHECK_UPDATE, MF_BYCOMMAND | (theApp.IsCheckingForUpdate() ? MF_GRAYED : MF_ENABLED));
 
     //pMenu->SetDefaultItem(ID_NETWORK_INFO);
     //设置默认菜单项
