@@ -263,9 +263,16 @@ private:
         DWRITE_WORD_WRAPPING wrapping;
         Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
         DWRITE_OVERHANG_METRICS overhang;
+        Microsoft::WRL::ComPtr<ID2D1Bitmap1> pixels{};
+        COLORREF ink{};
+        BYTE opacity{};
+        bool attempted{};
+        bool Paint(ID2D1DeviceContext* dc, const D2D1_RECT_F& rect, ID2D1SolidColorBrush* brush,
+                   COLORREF color, BYTE alpha, D2D1_DRAW_TEXT_OPTIONS options) noexcept;
     };
     // DirectWrite layouts are device independent. Keep them local to this window/font.
     std::list<LabelLayout> m_label_layouts;
+    Microsoft::WRL::ComPtr<ID2D1Device> m_label_device;
     CTaskBarDlgDrawCommonSupport& m_ref_taskbardlg_draw_common_support;
     DWORD m_update_layered_window_error_code{0};
     bool m_is_size_updated{true};

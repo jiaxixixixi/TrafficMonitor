@@ -1390,6 +1390,14 @@ void CTaskBarDlgDrawCommon::Create(
     m_p_d2d1_device_context_support = &ref_d2d1_device_window_support;
     m_p_device_context = m_p_d2d1_device_context_support->Resize(size);
 
+    // A layout survives a device reset, but a bitmap cannot cross devices.
+    ComPtr<ID2D1Device> activeDevice;
+    m_p_device_context->GetDevice(&activeDevice);
+    if (m_p_window_support->m_label_device.Get() != activeDevice.Get())
+    {
+        m_p_window_support->m_label_layouts.clear();
+        m_p_window_support->m_label_device = activeDevice;
+    }
     m_p_device_context->BeginDraw();
     m_p_device_context->SetTransform(D2D1::Matrix3x2F::Identity());
     m_p_device_context->Clear(transparent_black);
@@ -1524,6 +1532,73 @@ void CTaskBarDlgDrawCommon::DrawWindowText(CRect rect, LPCTSTR lpszString, COLOR
     DrawTextImpl(rect, lpszString, color, align, draw_back_ground, multi_line, alpha, false);
 }
 
+// Validate a new tile once. Fall back to direct drawing for fully transparent results.
+static bool CheckLabelTile(ID2D1DeviceContext* dc, ID2D1Bitmap1* tile) noexcept
+{
+    auto size = tile->GetPixelSize();
+    auto props = D2D1::BitmapProperties1(
+        D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, tile->GetPixelFormat());
+    ComPtr<ID2D1Bitmap1> check;
+    if (FAILED(dc->CreateBitmap(size, nullptr, 0, &props, &check)) ||
+        FAILED(check->CopyFromBitmap(nullptr, tile, nullptr))) return true;
+    D2D1_MAPPED_RECT data{};
+    if (FAILED(check->Map(D2D1_MAP_OPTIONS_READ, &data))) return true;
+    bool visible = false;
+    for (UINT y = 0; y < size.height && !visible; ++y)
+        for (UINT x = 0; x < size.width; ++x)
+        {
+            const auto* p = data.bits + y * data.pitch + x * 4;
+            visible |= p[3] != 0;
+        }
+    check->Unmap();
+    return visible;
+}
+
+bool CTaskBarDlgDrawCommonWindowSupport::LabelLayout::Paint(
+    ID2D1DeviceContext* dc, const D2D1_RECT_F& rect, ID2D1SolidColorBrush* brush,
+    COLORREF color, BYTE alpha, D2D1_DRAW_TEXT_OPTIONS options) noexcept
+{
+    // Layout dimensions come from integer-pixel taskbar coordinates.
+    if (width < 1 || height < 1 || width > 256 || height > 128 || !alpha) return false;
+    float dx{}, dy{};
+    dc->GetDpi(&dx, &dy);
+    if (dx != 96.f || dy != 96.f) return false;
+    if (!attempted || color != ink || alpha != opacity)
+    {
+        pixels.Reset();
+        attempted = true;
+        ink = color;
+        opacity = alpha;
+        ComPtr<ID2D1Device> device;
+        dc->GetDevice(&device);
+        ComPtr<ID2D1DeviceContext> offscreen;
+        if (!device || FAILED(device->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &offscreen)))
+            return false;
+        const auto size = D2D1::SizeU(static_cast<UINT32>(width), static_cast<UINT32>(height));
+        const auto props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET,
+            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+        ComPtr<ID2D1Bitmap1> tile;
+        ComPtr<ID2D1SolidColorBrush> paint;
+        const auto rgba = brush->GetColor();
+        if (FAILED(offscreen->CreateBitmap(size, nullptr, 0, &props, &tile)) ||
+            FAILED(offscreen->CreateSolidColorBrush(&rgba, nullptr, &paint))) return false;
+        offscreen->SetDpi(96.f, 96.f);
+        offscreen->SetTarget(tile.Get());
+        offscreen->SetTextAntialiasMode(dc->GetTextAntialiasMode());
+        offscreen->BeginDraw();
+        const D2D1_COLOR_F transparent{};
+        offscreen->Clear(&transparent);
+        offscreen->DrawTextLayout({0.f,0.f}, layout.Get(), paint.Get(), options);
+        const auto hr = offscreen->EndDraw();
+        offscreen->SetTarget(nullptr);
+        if (FAILED(hr) || !CheckLabelTile(offscreen.Get(), tile.Get())) return false;
+        pixels = tile;
+    }
+    if (!pixels) return false;
+    dc->DrawBitmap(pixels.Get(), &rect, 1.f, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, nullptr, nullptr);
+    return true;
+}
+
 void CTaskBarDlgDrawCommon::DrawTextImpl(CRect rect, LPCTSTR lpszString, COLORREF color, Alignment align, bool draw_back_ground, bool multi_line, BYTE alpha, bool fixedLabel)
 {
     auto length = ::wcslen(lpszString);
@@ -1621,11 +1696,13 @@ void CTaskBarDlgDrawCommon::DrawTextImpl(CRect rect, LPCTSTR lpszString, COLORRE
     D2D1_DRAW_TEXT_OPTIONS options = D2D1_DRAW_TEXT_OPTIONS_NO_SNAP | D2D1_DRAW_TEXT_OPTIONS_CLIP; // 不允许文字超出边界
     if (use_color)
         options |= D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT;
-    m_p_device_context->DrawTextLayout(
-        {layout_rect.left, layout_rect.top},
-        p_text_layout.Get(),
-        m_p_d2d1_device_context_support->GetRawForeSolidColorBruch(),
-        options);
+    auto* brush = m_p_d2d1_device_context_support->GetRawForeSolidColorBruch();
+    const bool eligible = cacheable && !labels.empty() &&
+        labels.front().layout.Get() == p_text_layout.Get();
+    if (!eligible || !labels.front().Paint(m_p_device_context.Get(), layout_rect, brush, color, alpha, options))
+    {
+        m_p_device_context->DrawTextLayout({layout_rect.left, layout_rect.top}, p_text_layout.Get(), brush, options);
+    }
     // 恢复状态
     p_text_format->SetParagraphAlignment(old_vertical_align);
     p_text_format->SetTextAlignment(old_horizontal_align);
