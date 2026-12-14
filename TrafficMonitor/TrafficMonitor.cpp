@@ -788,6 +788,17 @@ BOOL CTrafficMonitorApp::InitInstance()
 #endif
     //AppData里面的程序配置文件路径
     m_config_path = m_config_dir + L"config.ini";
+    // Seed the active configuration only once. Never replace existing user files.
+    const std::wstring defaults = m_module_dir + L"defaults\\";
+    if (!CCommon::FileExist(m_config_path.c_str()))
+        ::CopyFileW((defaults + L"config.ini").c_str(), m_config_path.c_str(), TRUE);
+    for (const wchar_t* name : { L"AudioMonitor.ini", L"CodexUsage.ini", L"PowerMonPlugin.dll.ini" })
+    {
+        const std::wstring relative = std::wstring(L"plugins\\") + name;
+        const std::wstring target = m_module_dir + relative;
+        if (!CCommon::FileExist(target.c_str()))
+            ::CopyFileW((defaults + relative).c_str(), target.c_str(), TRUE);
+    }
     m_history_traffic_path = m_config_dir + L"history_traffic.dat";
     m_log_path = m_config_dir + L"error.log";
 
