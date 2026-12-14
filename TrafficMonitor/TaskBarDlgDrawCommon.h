@@ -1,5 +1,7 @@
 ﻿#pragma once
 #include <tuple>
+#include <list>
+#include <string>
 #include <unordered_map>
 #include <chrono>
 #include <mutex>
@@ -250,6 +252,20 @@ private:
     D2D1_SIZE_U m_size{0, 0};
     CD3DGdiInteropHelper m_d3d_gdi_interop_helper;
     CDWriteHelper m_dwrite_helper{};
+
+    friend class CTaskBarDlgDrawCommon;
+    struct LabelLayout
+    {
+        std::wstring text;
+        float width, height;
+        DWRITE_TEXT_ALIGNMENT horizontal;
+        DWRITE_PARAGRAPH_ALIGNMENT vertical;
+        DWRITE_WORD_WRAPPING wrapping;
+        Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
+        DWRITE_OVERHANG_METRICS overhang;
+    };
+    // DirectWrite layouts are device independent. Keep them local to this window/font.
+    std::list<LabelLayout> m_label_layouts;
     CTaskBarDlgDrawCommonSupport& m_ref_taskbardlg_draw_common_support;
     DWORD m_update_layered_window_error_code{0};
     bool m_is_size_updated{true};

@@ -1,5 +1,6 @@
 ﻿#include "stdafx.h"
 #include <unordered_map>
+#include <algorithm>
 #include "TaskBarDlgDrawCommon.h"
 #include "D2D1Support.h"
 #include "TrafficMonitor.h"
@@ -526,6 +527,8 @@ void CTaskBarDlgDrawCommonWindowSupport::SetGdiInteropTexture(void* p_data, D2D1
 
 void CTaskBarDlgDrawCommonWindowSupport::SetFont(HFONT h_font)
 {
+    if (m_dwrite_helper.GetFont() != h_font)
+        m_label_layouts.clear();
     m_dwrite_helper.SetFont(h_font);
 }
 
@@ -1605,18 +1608,48 @@ void CTaskBarDlgDrawCommon::DrawWindowText(CRect rect, LPCTSTR lpszString, COLOR
     };
 
     auto layout_rect = Convert(rect);
+    // ASCII-only readings cannot contain an emoji sequence (keycaps include U+20E3).
+    // Keep the color path for all other scripts, including variation selectors and ZWJ.
+    const bool use_color = theApp.m_taskbar_data.enable_colorful_emoji &&
+        std::any_of(lpszString, lpszString + length, [](wchar_t ch) { return ch > 0x7f; });
+    const bool cacheable = use_color && !multi_line && length <= 64;
+    const float width = layout_rect.right - layout_rect.left;
+    const float height = layout_rect.bottom - layout_rect.top;
+    auto& labels = m_p_window_support->m_label_layouts;
     ComPtr<IDWriteTextLayout> p_text_layout{};
-    ThrowIfFailed<CDWriteException>(
-        CDWriteSupport::GetFactory()->CreateTextLayout(
-            lpszString,
-            length_u,
-            p_text_format.Get(),
-            layout_rect.right - layout_rect.left,
-            layout_rect.bottom - layout_rect.top,
-            &p_text_layout),
-        TRAFFICMONITOR_ERROR_STR("Function CreateTextLayout failed."));
-    DWRITE_OVERHANG_METRICS delta_size;
-    p_text_layout->GetOverhangMetrics(&delta_size);
+    DWRITE_OVERHANG_METRICS delta_size{};
+    if (cacheable)
+    {
+        const auto horizontal = p_text_format->GetTextAlignment();
+        const auto vertical = p_text_format->GetParagraphAlignment();
+        const auto wrapping = p_text_format->GetWordWrapping();
+        for (auto it = labels.begin(); it != labels.end(); ++it)
+        {
+            if (it->width == width && it->height == height && it->horizontal == horizontal &&
+                it->vertical == vertical && it->wrapping == wrapping && it->text == lpszString)
+            {
+                p_text_layout = it->layout;
+                delta_size = it->overhang;
+                labels.splice(labels.begin(), labels, it);
+                break;
+            }
+        }
+    }
+    if (!p_text_layout)
+    {
+        ThrowIfFailed<CDWriteException>(
+            CDWriteSupport::GetFactory()->CreateTextLayout(
+                lpszString, length_u, p_text_format.Get(), width, height, &p_text_layout),
+            TRAFFICMONITOR_ERROR_STR("Function CreateTextLayout failed."));
+        if (SUCCEEDED(p_text_layout->GetOverhangMetrics(&delta_size)) && cacheable)
+        {
+            labels.push_front({lpszString, width, height, p_text_format->GetTextAlignment(),
+                               p_text_format->GetParagraphAlignment(), p_text_format->GetWordWrapping(),
+                               p_text_layout, delta_size});
+            if (labels.size() > 32)
+                labels.pop_back();
+        }
+    }
     D2D1_RECT_F rect_f{
         delta_size.left > 0 ? delta_size.left + layout_rect.left : layout_rect.left,
         delta_size.top > 0 ? delta_size.top + layout_rect.top : layout_rect.top,
@@ -1629,7 +1662,7 @@ void CTaskBarDlgDrawCommon::DrawWindowText(CRect rect, LPCTSTR lpszString, COLOR
 
     m_p_d2d1_device_context_support->SetForeColor(color, alpha);
     D2D1_DRAW_TEXT_OPTIONS options = D2D1_DRAW_TEXT_OPTIONS_NO_SNAP | D2D1_DRAW_TEXT_OPTIONS_CLIP; // 不允许文字超出边界
-    if (theApp.m_taskbar_data.enable_colorful_emoji)
+    if (use_color)
         options |= D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT;
     m_p_device_context->DrawTextLayout(
         {layout_rect.left, layout_rect.top},

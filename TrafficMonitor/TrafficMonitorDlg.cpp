@@ -1409,7 +1409,15 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
             }
 
             m_tBarDlg->AdjustWindowPos();
-            m_tBarDlg->Invalidate(FALSE);
+            // Keep scrolling history on its original paint clock. Coalesce monitor
+            // results on the UI thread and poll independent plugins at least every 5 ticks.
+            if (theApp.m_taskbar_data.cm_graph_type || m_taskbar_sample_pending ||
+                ++m_taskbar_idle_ticks >= 5)
+            {
+                m_taskbar_sample_pending = false;
+                m_taskbar_idle_ticks = 0;
+                m_tBarDlg->Invalidate(FALSE);
+            }
         }
     }
 
@@ -1730,6 +1738,7 @@ afx_msg LRESULT CTrafficMonitorDlg::OnTaskbarWndClosed(WPARAM wParam, LPARAM lPa
 
 afx_msg LRESULT CTrafficMonitorDlg::OnMonitorInfoUpdated(WPARAM wParam, LPARAM lParam)
 {
+    m_taskbar_sample_pending = true;
     if (IsTaskbarWndValid())
         m_tBarDlg->UpdateToolTips();
     return 0;
