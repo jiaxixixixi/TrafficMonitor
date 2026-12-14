@@ -662,6 +662,17 @@ void CTrafficMonitorApp::InitMenuResourse()
     CCommon::LoadMenuResource(m_taskbar_menu, IDR_TASK_BAR_MENU);
     CCommon::LoadMenuResource(m_taskbar_menu_plugin, IDR_TASK_BAR_MENU);
 
+    // Keep the dynamic plugin submenu last (see CTaskBarDlg).
+    const std::wstring version = std::wstring(L"TrafficMonitor ") + GetVersion();
+    for (CMenu* menu : { &m_tray_menu, &m_taskbar_menu, &m_taskbar_menu_plugin })
+    {
+        if (CMenu* popup = menu->GetSubMenu(0))
+        {
+            popup->AppendMenu(MF_SEPARATOR);
+            popup->AppendMenu(MF_STRING | MF_GRAYED, 0, version.c_str());
+        }
+    }
+
     // Add commands specific to the clicked taskbar plugin.
     m_taskbar_menu_plugin_sub_menu.CreatePopupMenu();
     m_taskbar_menu_plugin_sub_menu.AppendMenu(MF_STRING | MF_ENABLED, ID_PLUGIN_OPTIONS_TASKBAR, CCommon::LoadText(IDS_PLUGIN_OPTIONS, _T("...")));
