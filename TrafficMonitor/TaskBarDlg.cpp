@@ -24,6 +24,14 @@
 
 namespace
 {
+    void DrawTaskbarLabel(IDrawCommon& drawer, CRect rect, LPCTSTR text, COLORREF color, IDrawCommon::Alignment align)
+    {
+        if (auto* d2d = dynamic_cast<CTaskBarDlgDrawCommon*>(&drawer))
+            d2d->DrawFixedLabel(rect, text, color, align);
+        else
+            drawer.DrawWindowText(rect, text, color, align);
+    }
+
     constexpr UINT_PTR TooltipAutoPopTimer = 1242;
 }
 
@@ -322,7 +330,7 @@ void CTaskBarDlg::DrawDisplayItem(IDrawCommon& drawer, DisplayItem type, CRect r
     if (label_width > 0)
     {
         wstring str_label = theApp.m_taskbar_data.disp_str.GetConst(type);
-        drawer.DrawWindowText(rect_label, str_label.c_str(), label_color, (vertical ? IDrawCommon::Alignment::CENTER : IDrawCommon::Alignment::LEFT));
+        DrawTaskbarLabel(drawer, rect_label, str_label.c_str(), label_color, (vertical ? IDrawCommon::Alignment::CENTER : IDrawCommon::Alignment::LEFT));
     }
 
     //绘制数值
@@ -444,7 +452,7 @@ void CTaskBarDlg::DrawPluginItem(IDrawCommon& drawer, IPluginItem* item, CRect r
         const bool centered = vertical && !left_align_text;
         //画标签
         CString lable_text = theApp.m_taskbar_data.disp_str.GetConst(item).c_str();
-        drawer.DrawWindowText(rect_label, lable_text, label_text_color,
+        DrawTaskbarLabel(drawer, rect_label, lable_text, label_text_color,
             centered ? IDrawCommon::Alignment::CENTER : IDrawCommon::Alignment::LEFT);
         //画数值
         IDrawCommon::Alignment value_alignment = IDrawCommon::Alignment::LEFT;
@@ -780,6 +788,9 @@ CString CTaskBarDlg::GetMouseTipsInfo()
 
 void CTaskBarDlg::SetTextFont()
 {
+    // Settings and DPI changes can recycle the same HFONT value.
+    if (m_taskbar_draw_common_window_support.HasValue())
+        m_taskbar_draw_common_window_support.Get().ResetTextResources();
     //如果m_font已经关联了一个字体资源对象，则释放它
     if (m_font.m_hObject)
     {
@@ -801,47 +812,59 @@ void CTaskBarDlg::CalculateWindowSize()
     if (theApp.m_taskbar_data.display_item.IsEmpty() && theApp.m_taskbar_data.plugin_display_item.data().empty())
         theApp.m_taskbar_data.display_item.Add(TDI_UP);        //至少显示一项
 
-    m_item_widths.clear();
     //显示项目的宽度
     std::map<CommonDisplayItem, ItemWidth> item_widths;
 
-    m_pDC->SelectObject(&m_font);
-    //计算标签和数值的宽度
-    //const auto& item_map = theApp.m_taskbar_data.disp_str.GetAllItems();
-    for (auto iter = theApp.m_plugins.AllDisplayItemsWithPlugins().begin(); iter != theApp.m_plugins.AllDisplayItemsWithPlugins().end(); ++iter)
     {
-        if (iter->IsPlugin())
+        CClientDC dc(this);
+        const int saved = dc.SaveDC();
+        if (!saved)
+            return;
+        struct RestoreState
         {
-            auto plugin = iter->PluginItem();
-            if (plugin != nullptr && theApp.m_taskbar_data.plugin_display_item.Contains(plugin->GetItemId()))
+            CDC& context;
+            int state;
+            ~RestoreState() { context.RestoreDC(state); }
+        } restore{dc, saved};
+        dc.SelectObject(&m_font);
+        //计算标签和数值的宽度
+        //const auto& item_map = theApp.m_taskbar_data.disp_str.GetAllItems();
+        for (auto iter = theApp.m_plugins.AllDisplayItemsWithPlugins().begin(); iter != theApp.m_plugins.AllDisplayItemsWithPlugins().end(); ++iter)
+        {
+            if (iter->IsPlugin())
             {
-                //标签宽度
-                int& label_width{ item_widths[*iter].label_width };
-                //数值宽度
-                int& value_width{ item_widths[plugin].value_width };
-                if (plugin->IsCustomDraw())
+                auto plugin = iter->PluginItem();
+                if (plugin != nullptr && theApp.m_taskbar_data.plugin_display_item.Contains(plugin->GetItemId()))
                 {
-                    label_width = 0;
-                    value_width = theApp.m_plugins.GetItemWidth(plugin, m_pDC);
-                }
-                else
-                {
-                    CString lable_text = theApp.m_taskbar_data.disp_str.GetConst(plugin).c_str();
-                    label_width = m_pDC->GetTextExtent(lable_text).cx;
-                    value_width = m_pDC->GetTextExtent(plugin->GetItemValueSampleText()).cx;
+                    //标签宽度
+                    int& label_width{ item_widths[*iter].label_width };
+                    //数值宽度
+                    int& value_width{ item_widths[plugin].value_width };
+                    if (plugin->IsCustomDraw())
+                    {
+                        label_width = 0;
+                        value_width = theApp.m_plugins.GetItemWidth(plugin, &dc);
+                    }
+                    else
+                    {
+                        CString lable_text = theApp.m_taskbar_data.disp_str.GetConst(plugin).c_str();
+                        label_width = dc.GetTextExtent(lable_text).cx;
+                        value_width = dc.GetTextExtent(plugin->GetItemValueSampleText()).cx;
+                    }
                 }
             }
-        }
-        else
-        {
-            //标签宽度
-            item_widths[*iter].label_width = m_pDC->GetTextExtent(theApp.m_taskbar_data.disp_str.GetConst(*iter).c_str()).cx;
-            //数值宽度
-            CString sample_str = iter->GetItemValueSampleText();
-            item_widths[*iter].value_width = m_pDC->GetTextExtent(sample_str).cx;
+            else
+            {
+                //标签宽度
+                item_widths[*iter].label_width = dc.GetTextExtent(theApp.m_taskbar_data.disp_str.GetConst(*iter).c_str()).cx;
+                //数值宽度
+                CString sample_str = iter->GetItemValueSampleText();
+                item_widths[*iter].value_width = dc.GetTextExtent(sample_str).cx;
+            }
         }
     }
 
+    m_item_widths.clear();
     auto item_order{ theApp.m_taskbar_data.item_order.GetAllDisplayItemsWithOrder() };
     for (const auto& item : item_order)
     {
@@ -1141,8 +1164,6 @@ BOOL CTaskBarDlg::OnInitDialog()
     //设置隐藏任务栏图标
     ModifyStyleEx(0, WS_EX_TOOLWINDOW);
 
-    m_pDC = GetDC();
-
     m_hTaskbar = FindTaskbarHandle(m_is_secondary_display); //查找任务栏的句柄
     ::GetWindowRect(m_hTaskbar, m_rcTaskbar);   //获得任务栏的矩形区域
 
@@ -1168,7 +1189,6 @@ BOOL CTaskBarDlg::OnInitDialog()
 
     //设置字体
     SetTextFont();
-    m_pDC->SelectObject(&m_font);
 
     CheckTaskbarOnTopOrBottom();
     CalculateWindowSize();

@@ -280,6 +280,7 @@ public:
     void Resize(const D2D1_SIZE_U size);
     void ResizeGdiInteropPart();
     void SetFont(HFONT h_font);
+    void ResetTextResources() noexcept { m_label_layouts.clear(); m_dwrite_helper = CDWriteHelper{}; }
     /**
      * @brief 从内存复制图片到显存中并作为D2D和GDI互操作时使用的临时缓存，并默认格式为BGRA
      *
@@ -324,7 +325,6 @@ public:
         Microsoft::WRL::ComPtr<ID2D1Bitmap1> m_p_d2d_render_target_bitmap{};
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> m_p_foreground_color_brush{};
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> m_p_background_color_brush{};
-        std::weak_ptr<class CD2D1BitmapCache> m_wp_bitmap_cache{};
         D2D1_COLOR_F m_foreground_color{D2D1::ColorF::Black};
         D2D1_COLOR_F m_background_color{D2D1::ColorF::Black};
         bool m_need_recreate{false};
@@ -341,11 +341,8 @@ public:
         auto GetRawForeSolidColorBruch() noexcept
             -> ID2D1SolidColorBrush*;
         void OnDeviceRecreate(DeviceType p_new_device) noexcept override;
-        void RebindD2D1BitmapCache(std::weak_ptr<class CD2D1BitmapCache> wp_cache);
         void RebindRenderTargetSurface(Microsoft::WRL::ComPtr<IDXGISurface> p_surface);
         void Reset();
-        auto GetCachedBitmap(HBITMAP hbitmap) const
-            -> Microsoft::WRL::ComPtr<ID2D1Bitmap>;
         auto GetDeviceContext() const
             -> Microsoft::WRL::ComPtr<ID2D1DeviceContext>;
     };
@@ -494,7 +491,6 @@ public:
      */
     auto GetRenderTargetSurfaceWhenUseDefault()
         -> Microsoft::WRL::ComPtr<IDXGISurface1>;
-    void RebindD2D1BitmapCache(std::weak_ptr<class CD2D1BitmapCache> wp_cache);
     void SetBackColor(COLORREF color, BYTE alpha) noexcept;
     auto GetRawBackSolidColorBruch() noexcept
         -> ID2D1SolidColorBrush*;
@@ -502,8 +498,6 @@ public:
         -> CD2D1DeviceContextWindowSupport*;
     auto GetRawForeSolidColorBruch() noexcept
         -> ID2D1SolidColorBrush*;
-    auto GetCachedBitmap(HBITMAP hbitmap)
-        -> Microsoft::WRL::ComPtr<ID2D1Bitmap>;
     void RequestD3D10Device1Recreate();
     void RequestD2D1DeviceRecreate(const HRESULT hr);
     void RequestDCompositionDeviceRecreate(const HRESULT hr);
@@ -692,12 +686,6 @@ namespace TaskBarDlgUser32DrawTextHook
     };
 };
 
-#define TRAFFICMONITOR_CD2D1BITMAPCACHE_LOCK_CACHE_MAP_AND_EXPIRE_INTERVAL(sp_data) \
-    std::lock_guard<std::mutex> cache_and_expire_interval_lock_guard(sp_data->m_mutex)
-
-#define TRAFFICMONITOR_CD2D1BITMAPCACHE_LOCK_GC_INTERVAL(sp_data) \
-    std::lock_guard<std::mutex> gc_lock_guard(sp_data->m_gc_mutex)
-
 // ResourceBitmapCreator 主模板（只需声明）
 template <typename ResType>
 struct ResourceBitmapCreator;
@@ -749,241 +737,6 @@ struct ResourceBitmapCreator<HICON> {
     }
 };
 
-template <typename ResType>
-class CD2D1ResCacheBase
-{
-public:
-    using CacheInitializer = 
-        std::function<Microsoft::WRL::ComPtr<ID2D1Bitmap>(Microsoft::WRL::ComPtr<ID2D1RenderTarget>, ResType)>;
-
-private:
-    struct Cache
-    {
-        Microsoft::WRL::ComPtr<ID2D1Bitmap> m_cache;
-        std::chrono::steady_clock::time_point m_init_timestamp;
-        CacheInitializer m_cache_initializer;
-        void Update(Microsoft::WRL::ComPtr<ID2D1RenderTarget> pRT, ResType res) {
-            m_cache = m_cache_initializer(pRT, res);
-            m_init_timestamp = std::chrono::steady_clock::now();
-        }
-    };
-
-    struct HeapData
-    {
-        std::mutex m_mutex{};
-        std::unordered_map<ResType, Cache> m_cache_map;
-        std::chrono::seconds m_cache_expire_interval{std::chrono::seconds(10)};
-        /**
-         * @brief 检查缓存是否过期 ！！此函数不加锁！！
-         *
-         * @param cache 输入的缓存
-         * @param now 输入的时间，默认为std::chrono::steady_clock::now()
-         * @return true 缓存已过期
-         * @return false 缓存未过期
-         */
-        bool IsCacheExpire(const Cache& cache, std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now()) {
-            return (now - cache.m_init_timestamp) > m_cache_expire_interval;
-        }
-
-        std::mutex m_gc_mutex{};
-        std::chrono::seconds m_gc_interval{std::chrono::seconds(60)};
-    };
-
-    Microsoft::WRL::ComPtr<ID2D1RenderTarget> m_p_render_target;
-    std::shared_ptr<HeapData> m_sp_data{std::make_shared<HeapData>()};
-    std::thread m_gc_thread{
-        [wp_data = std::weak_ptr<HeapData>(m_sp_data)]()
-        {
-            do
-            {
-                auto sp_data = wp_data.lock();
-                if (!sp_data)
-                {
-                    break;
-                }
-
-                CD2D1ResCacheBase::GCImpl(sp_data);
-
-                decltype(sp_data->m_gc_interval) gc_interval;
-                {
-                    TRAFFICMONITOR_CD2D1BITMAPCACHE_LOCK_GC_INTERVAL(sp_data);
-                    gc_interval = sp_data->m_gc_interval;
-                }
-                std::this_thread::sleep_for(gc_interval);
-            } while (true);
-        }};
-
-public:
-    CD2D1ResCacheBase(Microsoft::WRL::ComPtr<ID2D1RenderTarget> p_render_target)
-        : m_p_render_target{ p_render_target }
-    {}
-
-    ~CD2D1ResCacheBase() {
-        m_gc_thread.detach();
-    }
-
-    // 尚不支持复制或移动
-    CD2D1ResCacheBase(const CD2D1ResCacheBase&) = delete;
-    CD2D1ResCacheBase& operator=(const CD2D1ResCacheBase&) = delete;
-
-    void RebindRenderTarget(Microsoft::WRL::ComPtr<ID2D1RenderTarget> p_render_target) {
-        m_p_render_target = p_render_target;
-        RecreateAllResources();
-    }
-
-    void AddResource(ResType res, CacheInitializer initializer = nullptr) {
-        //此函数在 GetCachedBitmap 中被调用，调用时已持有 m_sp_data->m_mutex 锁，因此此处不再重复加锁，避免死锁
-        if (IsResourceExist(res))
-        {
-            return;
-        }
-        try
-        {
-            auto bitmap = initializer ? initializer(m_p_render_target, res)
-                : ResourceBitmapCreator<ResType>::Create(m_p_render_target, res);
-            if (bitmap)
-            {
-                m_sp_data->m_cache_map[res] = {
-                    bitmap,
-                    std::chrono::steady_clock::now(),
-                    initializer ? initializer : ResourceBitmapCreator<ResType>::Create
-                };
-            }
-        }
-        catch (CWICException& ex)
-        {
-            LogHResultException(ex);
-        }
-    }
-
-    Microsoft::WRL::ComPtr<ID2D1Bitmap> GetResource(ResType res) {
-        TRAFFICMONITOR_CD2D1BITMAPCACHE_LOCK_CACHE_MAP_AND_EXPIRE_INTERVAL(m_sp_data);
-        auto it = m_sp_data->m_cache_map.find(res);
-        if (it != m_sp_data->m_cache_map.end())
-        {
-            if (m_sp_data->IsCacheExpire(it->second))
-            {
-                it->second.Update(m_p_render_target, it->first);
-            }
-            return it->second.m_cache;
-        }
-        else
-        {
-            AddResource(res);
-            return m_sp_data->m_cache_map[res].m_cache;
-        }
-    }
-
-    void RemoveResource(ResType res) {
-        TRAFFICMONITOR_CD2D1BITMAPCACHE_LOCK_CACHE_MAP_AND_EXPIRE_INTERVAL(m_sp_data);
-        auto it = m_sp_data->m_cache_map.find(res);
-        if (it != m_sp_data->m_cache_map.end())
-        {
-            m_sp_data->m_cache_map.erase(it);
-        }
-    }
-
-    void RecreateAllResources() {
-        CNullable<CD2D1Exception> nullable_d2d1exception{};
-        TRAFFICMONITOR_CD2D1BITMAPCACHE_LOCK_CACHE_MAP_AND_EXPIRE_INTERVAL(m_sp_data);
-        for (auto& cache : m_sp_data->m_cache_map)
-        {
-            auto hbitmap = cache.first;
-
-            try
-            {
-                cache.second.Update(m_p_render_target, cache.first);
-            }
-            catch (CWICException& ex)
-            {
-                // 一般是HBITMAP失效导致的问题，直接忽略
-                (void)ex;
-            }
-            catch (CD2D1Exception& ex)
-            {
-                // 只会保存最后一次异常
-                nullable_d2d1exception.Construct(std::move(ex));
-            }
-        }
-        if (nullable_d2d1exception)
-        {
-            throw nullable_d2d1exception.GetUnsafe();
-        }
-    }
-
-    void GC() { GCImpl(m_sp_data); }
-    void SetGCInterval(const std::chrono::seconds interval) {
-        TRAFFICMONITOR_CD2D1BITMAPCACHE_LOCK_GC_INTERVAL(m_sp_data);
-        m_sp_data->m_gc_interval = interval;
-    }
-    void SetExpireInterval(const std::chrono::seconds interval) {
-        TRAFFICMONITOR_CD2D1BITMAPCACHE_LOCK_CACHE_MAP_AND_EXPIRE_INTERVAL(m_sp_data);
-        m_sp_data->m_cache_expire_interval = interval;
-    }
-
-private:
-    /**
-     * @brief 检查BITMAP是否已经缓存 ！！此函数不加锁！！
-     *
-     * @param hbitmap 输入的HBITMAP
-     * @return true BITMAP已经被缓存
-     * @return false BITMAP尚未缓存
-     */
-    bool IsResourceExist(ResType res) const {
-        auto existing_it = m_sp_data->m_cache_map.find(res);
-        return existing_it != m_sp_data->m_cache_map.end();
-    }
-    static void GCImpl(std::shared_ptr<HeapData> sp_data) {
-        auto now = std::chrono::steady_clock::now();
-        TRAFFICMONITOR_CD2D1BITMAPCACHE_LOCK_CACHE_MAP_AND_EXPIRE_INTERVAL(sp_data);
-        auto& ref_cache_map = sp_data->m_cache_map;
-        for (auto it = ref_cache_map.begin(); it != ref_cache_map.end();)
-        {
-            if (sp_data->IsCacheExpire(it->second, now))
-            {
-                it = ref_cache_map.erase(it);
-            }
-            else
-            {
-                ++it;
-            }
-        }
-    }
-};
-
-class CD2D1BitmapCache : public CD2D1ResCacheBase<HBITMAP> {
-public:
-    using Base = CD2D1ResCacheBase<HBITMAP>;
-    using Base::Base;  // 继承构造函数
-
-    Microsoft::WRL::ComPtr<ID2D1Bitmap> GetCachedBitmap(HBITMAP hbitmap) {
-        return GetResource(hbitmap);
-    }
-    void AddHBitmap(HBITMAP hbitmap, CacheInitializer init = nullptr) {
-        AddResource(hbitmap, init);
-    }
-    void RemoveHBitmap(HBITMAP hbitmap) {
-        RemoveResource(hbitmap);
-    }
-    void RecreateAllHBitmaps() { RecreateAllResources(); }
-};
-
-class CD2D1IconCache : public CD2D1ResCacheBase<HICON> {
-public:
-    using Base = CD2D1ResCacheBase<HICON>;
-    using Base::Base;
-
-    Microsoft::WRL::ComPtr<ID2D1Bitmap> GetCachedIcon(HICON hIcon) {
-        return GetResource(hIcon);
-    }
-    void AddIcon(HICON hIcon, CacheInitializer init = nullptr) {
-        AddResource(hIcon, init);
-    }
-    void RemoveIcon(HICON hIcon) {
-        RemoveResource(hIcon);
-    }
-};
-
 class CTaskBarDlgDrawCommon final : public IDrawCommon
 {
 private:
@@ -1010,8 +763,13 @@ private:
     bool m_is_clipped{false};
 
     void ResetClippedStateIfSet();
+    void DrawTextImpl(CRect rect, LPCTSTR text, COLORREF color, Alignment align, bool background, bool multiLine, BYTE alpha, bool fixedLabel);
 
 public:
+    void DrawFixedLabel(CRect rect, LPCTSTR text, COLORREF color, Alignment align)
+    {
+        DrawTextImpl(rect, text, color, align, false, false, 255, true);
+    }
     CTaskBarDlgDrawCommon() = default;
     ~CTaskBarDlgDrawCommon();
 

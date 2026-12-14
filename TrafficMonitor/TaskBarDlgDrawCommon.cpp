@@ -476,6 +476,7 @@ void CTaskBarDlgDrawCommonWindowSupport::Resize(const D2D1_SIZE_U size)
     auto force_refresh = m_d3d_gdi_interop_helper.HandleDeviceRecreationIfNecessary();
     if (size.width != m_size.width || size.height != m_size.height || force_refresh)
     {
+        m_label_layouts.clear();
         m_size = size;
         m_is_size_updated = true;
     }
@@ -646,12 +647,6 @@ void CD2D1DeviceContextWindowSupport::CD2D1DeviceContextHelper::Reinitialize()
             m_background_color,
             &m_p_background_color_brush),
         TRAFFICMONITOR_ERROR_STR("Create background solid color brush failed."));
-
-    auto sp_bitmap_cache = m_wp_bitmap_cache.lock();
-    if (sp_bitmap_cache)
-    {
-        sp_bitmap_cache->RebindRenderTarget(m_p_device_context);
-    }
 }
 
 CD2D1DeviceContextWindowSupport::CD2D1DeviceContextHelper::CD2D1DeviceContextHelper(CD2D1Device& ref_device)
@@ -707,11 +702,6 @@ void CD2D1DeviceContextWindowSupport::CD2D1DeviceContextHelper::OnDeviceRecreate
     m_need_recreate = true;
 }
 
-void CD2D1DeviceContextWindowSupport::CD2D1DeviceContextHelper::RebindD2D1BitmapCache(std::weak_ptr<class CD2D1BitmapCache> wp_cache)
-{
-    m_wp_bitmap_cache = wp_cache;
-}
-
 void CD2D1DeviceContextWindowSupport::CD2D1DeviceContextHelper::RebindRenderTargetSurface(Microsoft::WRL::ComPtr<IDXGISurface> p_surface)
 {
     const D2D1_BITMAP_PROPERTIES1 bitmap_properties = D2D1::BitmapProperties1(
@@ -739,18 +729,6 @@ void CD2D1DeviceContextWindowSupport::CD2D1DeviceContextHelper::Reset()
     m_p_d2d_render_target_bitmap.Reset();
     m_p_foreground_color_brush.Reset();
     m_p_background_color_brush.Reset();
-}
-
-auto CD2D1DeviceContextWindowSupport::CD2D1DeviceContextHelper::GetCachedBitmap(HBITMAP hbitmap) const
-    -> Microsoft::WRL::ComPtr<ID2D1Bitmap>
-{
-    auto sp_cache = m_wp_bitmap_cache.lock();
-    if (sp_cache)
-    {
-        auto result = sp_cache->GetCachedBitmap(hbitmap);
-        return result;
-    }
-    return {};
 }
 
 auto CD2D1DeviceContextWindowSupport::CD2D1DeviceContextHelper::GetDeviceContext() const
@@ -1091,11 +1069,6 @@ auto CD2D1DeviceContextWindowSupport::GetRenderTargetSurfaceWhenUseDefault()
     return {};
 }
 
-void CD2D1DeviceContextWindowSupport::RebindD2D1BitmapCache(std::weak_ptr<class CD2D1BitmapCache> wp_cache)
-{
-    m_d2d1_device_context_helper.RebindD2D1BitmapCache(wp_cache);
-}
-
 void CD2D1DeviceContextWindowSupport::SetBackColor(COLORREF color, BYTE alpha) noexcept
 {
     m_d2d1_device_context_helper.SetBackColor(color, alpha);
@@ -1118,12 +1091,6 @@ auto CD2D1DeviceContextWindowSupport::GetRawForeSolidColorBruch() noexcept
     -> ID2D1SolidColorBrush*
 {
     return m_d2d1_device_context_helper.GetRawForeSolidColorBruch();
-}
-
-auto CD2D1DeviceContextWindowSupport::GetCachedBitmap(HBITMAP hbitmap)
-    -> Microsoft::WRL::ComPtr<ID2D1Bitmap>
-{
-    return m_d2d1_device_context_helper.GetCachedBitmap(hbitmap);
 }
 
 void CD2D1DeviceContextWindowSupport::RequestD3D10Device1Recreate()
@@ -1401,9 +1368,6 @@ namespace TaskBarDlgUser32DrawTextHook
     }
 }
 
-static std::shared_ptr<CD2D1BitmapCache> sp_bitmap_cache;
-static std::shared_ptr<CD2D1IconCache> sp_icon_cache;
-
 void CTaskBarDlgDrawCommon::ResetClippedStateIfSet()
 {
     if (m_is_clipped)
@@ -1430,17 +1394,6 @@ void CTaskBarDlgDrawCommon::Create(
     m_p_device_context->BeginDraw();
     m_p_device_context->SetTransform(D2D1::Matrix3x2F::Identity());
     m_p_device_context->Clear(transparent_black);
-
-    if (sp_bitmap_cache == nullptr)
-        sp_bitmap_cache = std::make_shared<CD2D1BitmapCache>(m_p_device_context);
-    else
-        sp_bitmap_cache->RebindRenderTarget(m_p_device_context);
-    m_p_d2d1_device_context_support->RebindD2D1BitmapCache(sp_bitmap_cache);
-
-    if (sp_icon_cache == nullptr)
-        sp_icon_cache = std::make_shared<CD2D1IconCache>(m_p_device_context);
-    else
-        sp_icon_cache->RebindRenderTarget(m_p_device_context);
 }
 
 auto CTaskBarDlgDrawCommon::GetD3D10Device1RecreateRequester()
@@ -1569,6 +1522,11 @@ void CTaskBarDlgDrawCommon::SetFont(CFont* pfont)
 
 void CTaskBarDlgDrawCommon::DrawWindowText(CRect rect, LPCTSTR lpszString, COLORREF color, Alignment align, bool draw_back_ground, bool multi_line, BYTE alpha)
 {
+    DrawTextImpl(rect, lpszString, color, align, draw_back_ground, multi_line, alpha, false);
+}
+
+void CTaskBarDlgDrawCommon::DrawTextImpl(CRect rect, LPCTSTR lpszString, COLORREF color, Alignment align, bool draw_back_ground, bool multi_line, BYTE alpha, bool fixedLabel)
+{
     auto length = ::wcslen(lpszString);
     auto length_u = static_cast<UINT>(length);
     auto p_text_format = m_p_window_support->GetTextFormat();
@@ -1612,7 +1570,7 @@ void CTaskBarDlgDrawCommon::DrawWindowText(CRect rect, LPCTSTR lpszString, COLOR
     // Keep the color path for all other scripts, including variation selectors and ZWJ.
     const bool use_color = theApp.m_taskbar_data.enable_colorful_emoji &&
         std::any_of(lpszString, lpszString + length, [](wchar_t ch) { return ch > 0x7f; });
-    const bool cacheable = use_color && !multi_line && length <= 64;
+    const bool cacheable = fixedLabel && use_color && !multi_line && length <= 64;
     const float width = layout_rect.right - layout_rect.left;
     const float height = layout_rect.bottom - layout_rect.top;
     auto& labels = m_p_window_support->m_label_layouts;
@@ -1756,11 +1714,9 @@ void CTaskBarDlgDrawCommon::SetTextColor(const COLORREF color, BYTE alpha)
 
 void CTaskBarDlgDrawCommon::DrawBitmap(HBITMAP hbitmap, CPoint start_point, CSize size, StretchMode stretch_mode, BYTE alpha)
 {
-    auto p_d2d1_bitmap = m_p_d2d1_device_context_support->GetCachedBitmap(hbitmap);
-    if (!p_d2d1_bitmap)
-    {
-        p_d2d1_bitmap = ResourceBitmapCreator<HBITMAP>::Create(m_p_device_context, hbitmap);
-    }
+    // Plugin handles may be modified, freed or reused between paints.
+    // Convert only the bitmap requested by this draw, without retaining the target.
+    auto p_d2d1_bitmap = ResourceBitmapCreator<HBITMAP>::Create(m_p_device_context, hbitmap);
 
     float opacity = static_cast<float>(alpha) / 255.f;
     D2D1_RECT_F draw_rect_f;
@@ -1843,11 +1799,7 @@ void CTaskBarDlgDrawCommon::DrawBitmap(HBITMAP hbitmap, CPoint start_point, CSiz
 
 void CTaskBarDlgDrawCommon::DrawIcon(HICON hIcon, CPoint start_point, CSize size)
 {
-    auto p_d2d1_bitmap = sp_icon_cache->GetCachedIcon(hIcon);
-    if (!p_d2d1_bitmap) {
-        // 如果缓存获取失败（极少发生），直接创建
-        p_d2d1_bitmap = ResourceBitmapCreator<HICON>::Create(m_p_device_context, hIcon);
-    }
+    auto p_d2d1_bitmap = ResourceBitmapCreator<HICON>::Create(m_p_device_context, hIcon);
     D2D1_RECT_F draw_rect_f{};
     draw_rect_f.left = static_cast<float>(start_point.x);
     draw_rect_f.top = static_cast<float>(start_point.y);

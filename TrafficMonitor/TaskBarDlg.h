@@ -156,7 +156,6 @@ protected:
 
     CFont m_font;			//字体
 
-    CDC* m_pDC{};		//窗口的DC，用来计算窗口的宽度
 
     //查找任务栏的句柄
     //is_scendary_display：找到的是否为副显示器的任务栏
