@@ -921,11 +921,8 @@ auto CD2D1DeviceContextWindowSupport::CD3DHelper::Resize(const D2D1_SIZE_U size)
 
 bool CD2D1DeviceContextWindowSupport::CD3DHelper::HandleDeviceRecreationIfNecessary()
 {
-    if (m_need_recreate)
-    {
-        return std::exchange(m_need_recreate, false);
-    }
-    return true;
+    // Stable frames reuse the context and texture. Size changes are handled by Resize.
+    return std::exchange(m_need_recreate, false);
 }
 
 void CD2D1DeviceContextWindowSupport::CD3DHelper::OnDeviceRecreate(DeviceType p_new_device) noexcept
@@ -1037,6 +1034,8 @@ auto CD2D1DeviceContextWindowSupport::Resize(const D2D1_SIZE_U size)
 
     if (m_size.width != size.width || m_size.height != size.height || force_refresh)
     {
+        // If rebinding throws, the next frame must retry even with an unchanged size.
+        m_size = {};
         m_d2d1_device_context_helper.Reset();
         auto nullable_p_render_target_surface =
             Dispatch<Microsoft::WRL::ComPtr<IDXGISurface>>(
