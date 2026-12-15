@@ -97,7 +97,7 @@ using std::ofstream;
 #define APP_NAME _T("TrafficMonitor")
 #define TASKBAR_WINDOW_NAME _T("TrafficMonitorTaskbarWindow")
 #define APP_CLASS_NAME _T("TrafficMonitor_r7XZaS4p") //后台控制器的窗口类名
-#define TM_RELEASE_VERSION "2.0.6"
+#define TM_RELEASE_VERSION "2.0.7"
 #define VERSION _T(TM_RELEASE_VERSION)
 #define COPYRITE_YEAR L"2017-2026"
 
