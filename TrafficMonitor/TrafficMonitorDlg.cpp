@@ -1408,11 +1408,18 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
                                                                 p_TaskBarDlg->CalculateWindowSize(); });
             }
 
-            m_tBarDlg->AdjustWindowPos();
-            // Keep scrolling history on its original paint clock. Coalesce monitor
-            // results on the UI thread and poll independent plugins at least every 5 ticks.
+            // Refresh Explorer geometry twice a second on Win11. Never defer
+            // size changes, DPI adjustments or retries after failed embedding.
+            if (!theApp.IsWindows11Taskbar() || m_taskbar_timer_cnt % 5 == 0 ||
+                m_tBarDlg->NeedsPositionUpdate())
+                m_tBarDlg->AdjustWindowPos();
+
+            // With 1 s sampling, the old 500 ms idle paint repeated the last
+            // frame. Give acquisition two ticks of slack before a fallback.
+            // Keep fast scrolling and independent plugin refresh at slow sample rates.
+            const unsigned int idle_limit = theApp.m_general_data.monitor_time_span <= 1000 ? 12u : 5u;
             if (theApp.m_taskbar_data.cm_graph_type || m_taskbar_sample_pending ||
-                ++m_taskbar_idle_ticks >= 5)
+                ++m_taskbar_idle_ticks >= idle_limit)
             {
                 m_taskbar_sample_pending = false;
                 m_taskbar_idle_ticks = 0;

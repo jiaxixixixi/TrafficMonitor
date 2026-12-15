@@ -32,6 +32,7 @@ public:
     void TryDrawGraph(IDrawCommon& drawer, const CRect& value_rect, CommonDisplayItem item_type);		// 绘制CPU/内存动态图
 
     bool AdjustWindowPos(bool force_adjust = false);	//设置窗口在任务栏中的位置（如果force_adjust为true，则会强制调整一次任务栏窗口的位置）
+    bool NeedsPositionUpdate() const { return m_is_width_changed || m_connot_insert_to_task_bar; }
     void ApplyWindowTransparentColor();
 
     //bool IsTaskbarChanged();
@@ -116,6 +117,15 @@ protected:
             return max(label_width, value_width);
         }
     };
+
+    // One entry per built-in metric. Plugin sizes remain dynamic.
+    struct TextMeasurement
+    {
+        std::wstring label;
+        CString sample;
+        ItemWidth width;
+    };
+    std::map<CommonDisplayItem, TextMeasurement> m_text_measurements;
 
     struct ItemWidthInfo : public CommonDisplayItem
     {

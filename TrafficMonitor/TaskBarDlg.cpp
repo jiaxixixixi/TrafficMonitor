@@ -788,6 +788,7 @@ CString CTaskBarDlg::GetMouseTipsInfo()
 
 void CTaskBarDlg::SetTextFont()
 {
+    m_text_measurements.clear();
     // Settings and DPI changes can recycle the same HFONT value.
     if (m_taskbar_draw_common_window_support.HasValue())
         m_taskbar_draw_common_window_support.Get().ResetTextResources();
@@ -853,13 +854,19 @@ void CTaskBarDlg::CalculateWindowSize()
                     }
                 }
             }
-            else
+            else if (theApp.IsTaksbarItemDisplayed(*iter))
             {
-                //标签宽度
-                item_widths[*iter].label_width = dc.GetTextExtent(theApp.m_taskbar_data.disp_str.GetConst(*iter).c_str()).cx;
-                //数值宽度
-                CString sample_str = iter->GetItemValueSampleText();
-                item_widths[*iter].value_width = dc.GetTextExtent(sample_str).cx;
+                auto& measured = m_text_measurements[*iter];
+                const auto& label = theApp.m_taskbar_data.disp_str.GetConst(*iter);
+                const CString sample = iter->GetItemValueSampleText();
+                if (measured.label != label || measured.sample != sample)
+                {
+                    measured.label = label;
+                    measured.sample = sample;
+                    measured.width.label_width = dc.GetTextExtent(label.c_str()).cx;
+                    measured.width.value_width = dc.GetTextExtent(sample).cx;
+                }
+                item_widths[*iter] = measured.width;
             }
         }
     }
