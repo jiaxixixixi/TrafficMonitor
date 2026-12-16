@@ -128,7 +128,7 @@ void CTaskBarSettingsDlg::SetControlMouseWheelEnable(bool enable)
     m_font_size_edit.SetMouseWheelEnable(enable);
     m_memory_display_combo.SetMouseWheelEnable(enable);
     m_item_space_edit.SetMouseWheelEnable(enable);
-    m_height_percent_edit.SetMouseWheelEnable(enable);
+    m_height_px_combo.SetMouseWheelEnable(enable);
     m_vertical_margin_edit.SetMouseWheelEnable(enable);
     m_net_speed_figure_max_val_edit.SetMouseWheelEnable(enable);
     m_net_speed_figure_max_val_unit_combo.SetMouseWheelEnable(enable);
@@ -225,7 +225,7 @@ void CTaskBarSettingsDlg::DoDataExchange(CDataExchange* pDX)
     DDX_Control(pDX, IDC_MEMORY_DISPLAY_COMBO, m_memory_display_combo);
     DDX_Control(pDX, IDC_PERCENTAGE_DIGITS_COMBO, m_percentage_digits_combo);
     DDX_Control(pDX, IDC_ITEM_SPACE_EDIT, m_item_space_edit);
-    DDX_Control(pDX, IDC_HEIGHT_PERCENT_EDIT, m_height_percent_edit);
+    DDX_Control(pDX, IDC_HEIGHT_PX_COMBO, m_height_px_combo);
     DDX_Control(pDX, IDC_VERTICAL_MARGIN_EDIT, m_vertical_margin_edit);
     DDX_Control(pDX, IDC_NET_SPEED_FIGURE_MAX_VALUE_EDIT, m_net_speed_figure_max_val_edit);
     DDX_Control(pDX, IDC_NET_SPEED_FIGURE_MAX_VALUE_UNIT_COMBO, m_net_speed_figure_max_val_unit_combo);
@@ -265,7 +265,7 @@ BEGIN_MESSAGE_MAP(CTaskBarSettingsDlg, CTabDlg)
     ON_BN_CLICKED(IDC_SHOW_DASHED_BOX, &CTaskBarSettingsDlg::OnBnClickedShowDashedBox)
     ON_BN_CLICKED(IDC_SET_ORDER_BUTTON, &CTaskBarSettingsDlg::OnBnClickedSetOrderButton)
     ON_EN_CHANGE(IDC_ITEM_SPACE_EDIT, &CTaskBarSettingsDlg::OnEnChangeItemSpaceEdit)
-    ON_EN_CHANGE(IDC_HEIGHT_PERCENT_EDIT, &CTaskBarSettingsDlg::OnEnChangeHeightPercent)
+    ON_CBN_SELCHANGE(IDC_HEIGHT_PX_COMBO, &CTaskBarSettingsDlg::OnCbnSelchangeHeightPx)
     ON_EN_CHANGE(IDC_VERTICAL_MARGIN_EDIT, &CTaskBarSettingsDlg::OnEnChangeVerticalMarginEdit)
     ON_BN_CLICKED(IDC_SHOW_NET_SPEED_FIGURE_CHECK, &CTaskBarSettingsDlg::OnBnClickedShowNetSpeedFigureCheck)
     ON_CBN_SELCHANGE(IDC_NET_SPEED_FIGURE_MAX_VALUE_UNIT_COMBO, &CTaskBarSettingsDlg::OnCbnSelchangeNetSpeedFigureMaxValueUnitCombo)
@@ -399,10 +399,11 @@ BOOL CTaskBarSettingsDlg::OnInitDialog()
     m_item_space_edit.SetRange(0, 32);
     m_item_space_edit.SetValue(m_data.item_space);
     CTaskBarDlg* taskbar_dlg{ CTrafficMonitorDlg::Instance()->GetTaskbarWindow() };
-    m_height_percent_edit.SetRange(50, 100);
-    m_height_percent_edit.SetValue(std::clamp(m_data.taskbar_height_percent, 50, 100));
+    for (int px = 64; px <= 96; ++px)
+        m_height_px_combo.AddString((std::to_wstring(px) + L" px").c_str());
+    m_height_px_combo.SetCurSel(std::clamp(m_data.taskbar_height_px, 64, 96) - 64);
     if (taskbar_dlg != nullptr)
-        m_height_percent_edit.EnableWindow(taskbar_dlg->IsTasksbarOnTopOrBottom());
+        m_height_px_combo.EnableWindow(taskbar_dlg->IsTasksbarOnTopOrBottom());
     m_vertical_margin_edit.SetRange(-10, 10);
     m_vertical_margin_edit.SetValue(m_data.vertical_margin);
     if (taskbar_dlg != nullptr)
@@ -897,9 +898,9 @@ void CTaskBarSettingsDlg::OnEnChangeItemSpaceEdit()
     m_data.ValidItemSpace();
 }
 
-void CTaskBarSettingsDlg::OnEnChangeHeightPercent()
+void CTaskBarSettingsDlg::OnCbnSelchangeHeightPx()
 {
-    m_data.taskbar_height_percent = std::clamp(m_height_percent_edit.GetValue(), 50, 100);
+    m_data.taskbar_height_px = std::clamp(m_height_px_combo.GetCurSel() + 64, 64, 96);
 }
 
 void CTaskBarSettingsDlg::OnEnChangeVerticalMarginEdit()

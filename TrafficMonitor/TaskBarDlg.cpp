@@ -923,7 +923,7 @@ void CTaskBarDlg::CalculateWindowSize()
     {
         // The shell rectangle is already in device pixels.
         const int bar_height = m_rcTaskbar.Height() > 0 ? m_rcTaskbar.Height() : TASKBAR_WND_HEIGHT;
-        m_window_height = MulDiv(bar_height, std::clamp(theApp.m_taskbar_data.taskbar_height_percent, 50, 100), 100);
+        m_window_height = (std::min)(bar_height, std::clamp(theApp.m_taskbar_data.taskbar_height_px, 64, 96));
 
         m_window_width = 0;
         if (theApp.m_taskbar_data.horizontal_arrange)   //水平排列时

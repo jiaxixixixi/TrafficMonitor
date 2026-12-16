@@ -191,7 +191,7 @@ void CTrafficMonitorApp::LoadConfig()
     m_taskbar_data.cm_graph_type = ini.GetBool(_T("task_bar"), _T("cm_graph_type"), true);
     m_taskbar_data.show_graph_dashed_box = ini.GetBool(L"task_bar", L"show_graph_dashed_box", false);
     m_taskbar_data.item_space = ini.GetInt(L"task_bar", L"item_space", 8);
-    m_taskbar_data.taskbar_height_percent = ini.GetInt(L"task_bar", L"taskbar_height_percent", 100);
+    m_taskbar_data.taskbar_height_px = ini.GetInt(L"task_bar", L"taskbar_height_px", 96);
     m_taskbar_data.vertical_margin = ini.GetInt(L"task_bar", L"vertical_margin", 0);
     m_taskbar_data.window_offset_top = ini.GetInt(L"task_bar", L"window_offset_top", 0);
     m_taskbar_data.window_offset_left = ini.GetInt(L"task_bar", L"window_offset_left", 0);
@@ -320,7 +320,7 @@ void CTrafficMonitorApp::SaveConfig()
     ini.WriteBool(L"task_bar", L"cm_graph_type", m_taskbar_data.cm_graph_type);
     ini.WriteBool(L"task_bar", L"show_graph_dashed_box", m_taskbar_data.show_graph_dashed_box);
     ini.WriteInt(L"task_bar", L"item_space", m_taskbar_data.item_space);
-    ini.WriteInt(L"task_bar", L"taskbar_height_percent", m_taskbar_data.taskbar_height_percent);
+    ini.WriteInt(L"task_bar", L"taskbar_height_px", m_taskbar_data.taskbar_height_px);
     ini.WriteInt(L"task_bar", L"vertical_margin", m_taskbar_data.vertical_margin);
     ini.WriteInt(L"task_bar", L"window_offset_top", m_taskbar_data.window_offset_top);
     ini.WriteInt(L"task_bar", L"window_offset_left", m_taskbar_data.window_offset_left);

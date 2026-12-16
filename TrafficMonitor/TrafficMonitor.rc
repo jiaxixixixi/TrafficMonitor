@@ -150,8 +150,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 2,0,7,1
- PRODUCTVERSION 2,0,7,1
+ FILEVERSION 2,0,7,2
+ PRODUCTVERSION 2,0,7,2
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -168,12 +168,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "By ZhongYang"
             VALUE "FileDescription", "Traffic Monitor"
-            VALUE "FileVersion", "2.0.7.1"
+            VALUE "FileVersion", "2.0.7.2"
             VALUE "InternalName", "TrafficMonitor.exe"
             VALUE "LegalCopyright", "By ZhongYang. All rights reserved."
             VALUE "OriginalFilename", "TrafficMonitor.exe"
             VALUE "ProductName", "TrafficMonitor"
-            VALUE "ProductVersion", "2.0.7.1"
+            VALUE "ProductVersion", "2.0.7.2"
         END
     END
     BLOCK "VarFileInfo"
@@ -528,9 +528,9 @@ BEGIN
     LTEXT           "TXT_PIXELS",IDC_PIXELS_STATIC1,75,224,29,8
     CONTROL         "TXT_ENABLE_COLOR_EMOJI",IDC_ENABLE_COLOR_EMOJI_CHECK,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,476,107,9
-    RTEXT           "TXT_TASKBAR_HEIGHT_PERCENT",IDC_STATIC,101,288,104,9
-    EDITTEXT        IDC_HEIGHT_PERCENT_EDIT,209,286,34,12,ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "%",IDC_STATIC,246,288,12,9
+    RTEXT           "TXT_TASKBAR_HEIGHT_PX",IDC_STATIC,101,288,104,9
+    COMBOBOX        IDC_HEIGHT_PX_COMBO,209,286,46,132,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
     PUSHBUTTON      "TXT_WIN11_SETTINGS_BUTTON",IDC_WIN11_SETTINGS_BUTTON,12,285,76,14
     LTEXT           "TXT_DISPLAY_TO_SHOW_TASKBAR_WND",IDC_DISPLAY_TO_SHOW_TASKBAR_WND_STATIC,14,271,32,8
     COMBOBOX        IDC_DISPLAY_TO_SHOW_TASKBAR_WND_COMBO,49,270,205,30,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
