@@ -414,6 +414,7 @@
 #define ID_PLUGIN_OPTIONS_TASKBAR       33407
 #define ID_PLUGIN_COMMAND_START         33408
 #define ID_PLUGIN_COMMAND_MAX           33664
+#define IDC_HEIGHT_PERCENT_EDIT         1223
 #define ID_RESTORE_DEFAULT              33665
 
 // Next default values for new objects
@@ -422,7 +423,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        352
 #define _APS_NEXT_COMMAND_VALUE         33666
-#define _APS_NEXT_CONTROL_VALUE         1223
+#define _APS_NEXT_CONTROL_VALUE         1224
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

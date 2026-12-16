@@ -112,7 +112,7 @@ void CWin11TaskbarDlg::AdjustTaskbarWndPos(bool force_adjust)
         //会话切换时开始按钮可能暂时不存在或仍保留旧坐标，此时在整个任务栏内居中。
         int content_top = 0;
         int content_height = m_rcTaskbar.Height();
-        if (!m_rcStart.IsRectEmpty() && m_rcStart.top >= 0 && m_rcStart.bottom <= m_rcTaskbar.Height())
+        if (m_rect.Height() <= m_rcStart.Height() && !m_rcStart.IsRectEmpty() && m_rcStart.top >= 0 && m_rcStart.bottom <= m_rcTaskbar.Height())
         {
             content_top = m_rcStart.top;
             content_height = m_rcStart.Height();

@@ -285,6 +285,7 @@ struct TaskBarSettingData : public PublicSettingData
     bool show_graph_dashed_box{ true }; //显示占用图虚线框
 
     int item_space{};                   //项目间距
+    int taskbar_height_percent{ 100 };
     int vertical_margin{};              //项目垂直间距
     int window_offset_top{};            //任务栏窗口顶部边距
     int window_offset_left{};           //任务栏窗口左侧边距

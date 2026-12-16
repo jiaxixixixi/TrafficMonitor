@@ -533,7 +533,7 @@ bool CTaskBarDlg::AdjustWindowPos(bool force_adjust)
 
     const bool last_taskbar_on_top_or_bottom = m_taskbar_on_top_or_bottom;
     CheckTaskbarOnTopOrBottom();
-    if (force_adjust || win11_taskbar_rect_changed || m_taskbar_on_top_or_bottom != last_taskbar_on_top_or_bottom)
+    if (force_adjust || win11_taskbar_rect_changed || previous_taskbar_rect.Height() != m_rcTaskbar.Height() || m_taskbar_on_top_or_bottom != last_taskbar_on_top_or_bottom)
     {
         CalculateWindowSize();
         force_adjust = true;
@@ -921,10 +921,9 @@ void CTaskBarDlg::CalculateWindowSize()
     }
     else if (IsTasksbarOnTopOrBottom())  //任务栏在桌面的顶部或底部时
     {
-        if (!horizontal_arrange)
-            m_window_height = TASKBAR_WND_HEIGHT;
-        else
-            m_window_height = TASKBAR_WND_HEIGHT * 2 / 3;
+        // The shell rectangle is already in device pixels.
+        const int bar_height = m_rcTaskbar.Height() > 0 ? m_rcTaskbar.Height() : TASKBAR_WND_HEIGHT;
+        m_window_height = MulDiv(bar_height, std::clamp(theApp.m_taskbar_data.taskbar_height_percent, 50, 100), 100);
 
         m_window_width = 0;
         if (theApp.m_taskbar_data.horizontal_arrange)   //水平排列时
@@ -949,7 +948,8 @@ void CTaskBarDlg::CalculateWindowSize()
             int item_space = DPI(theApp.m_taskbar_data.item_space);
 
             // Reserve positive spacing inside the window and keep both rows the same height.
-            const int row_gap = DPI(std::clamp(theApp.m_taskbar_data.vertical_margin, -10, 10));
+            const int gap_limit = (std::max)(0, m_window_height / 2 - 1);
+            const int row_gap = std::clamp(DPI(std::clamp(theApp.m_taskbar_data.vertical_margin, -10, 10)), -gap_limit, gap_limit);
             const int item_height = (m_window_height - (std::max)(row_gap, 0)) / 2;
             const int y_pos_up = (std::max)(-row_gap, 0) / 2;
             const int y_pos_down = y_pos_up + item_height + row_gap;
