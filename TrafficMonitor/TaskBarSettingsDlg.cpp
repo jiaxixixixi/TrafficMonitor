@@ -399,8 +399,15 @@ BOOL CTaskBarSettingsDlg::OnInitDialog()
     m_item_space_edit.SetRange(0, 32);
     m_item_space_edit.SetValue(m_data.item_space);
     CTaskBarDlg* taskbar_dlg{ CTrafficMonitorDlg::Instance()->GetTaskbarWindow() };
+    const int available_px = taskbar_dlg && taskbar_dlg->IsTasksbarOnTopOrBottom()
+        ? taskbar_dlg->GetRectForDpiCheck().Height() : 0;
     for (int px = 64; px <= 96; ++px)
-        m_height_px_combo.AddString((std::to_wstring(px) + L" px").c_str());
+    {
+        auto label = std::to_wstring(px);
+        if (available_px > 0 && available_px < px)
+            label += L" \u2192 " + std::to_wstring(available_px);
+        m_height_px_combo.AddString((label + L" px").c_str());
+    }
     m_height_px_combo.SetCurSel(std::clamp(m_data.taskbar_height_px, 64, 96) - 64);
     if (taskbar_dlg != nullptr)
         m_height_px_combo.EnableWindow(taskbar_dlg->IsTasksbarOnTopOrBottom());
