@@ -698,12 +698,6 @@ CString CTaskBarDlg::GetMouseTipsInfo()
 {
     CString tip_info;
     CString temp;
-    temp.Format(_T("%s: %s\r\n (%s: %s/%s: %s)"), CCommon::LoadText(IDS_TRAFFIC_USED_TODAY),
-        CCommon::KBytesToString((theApp.m_today_up_traffic + theApp.m_today_down_traffic) / 1024u),
-        CCommon::LoadText(IDS_UPLOAD), CCommon::KBytesToString(theApp.m_today_up_traffic / 1024u),
-        CCommon::LoadText(IDS_DOWNLOAD), CCommon::KBytesToString(theApp.m_today_down_traffic / 1024u)
-    );
-    tip_info += temp;
     if (!IsItemShow(TDI_UP))
     {
         temp.Format(_T("\r\n%s: %s/s"), CCommon::LoadText(IDS_UPLOAD),
@@ -720,12 +714,6 @@ CString CTaskBarDlg::GetMouseTipsInfo()
     {
         temp.Format(_T("\r\n%s: %d %%"), CCommon::LoadText(IDS_CPU_USAGE), theApp.m_cpu_usage);
         tip_info += temp;
-    }
-    if (!IsShowCpuMemory())
-    {
-        temp.Format(_T("\r\n%s: %s/%s"),
-            CCommon::LoadText(IDS_MEMORY_USAGE),
-            CCommon::KBytesToString(theApp.m_used_memory), CCommon::KBytesToString(theApp.m_total_memory));
     }
     if (!IsItemShow(TDI_MEMORY))
     {
@@ -787,7 +775,7 @@ CString CTaskBarDlg::GetMouseTipsInfo()
 
     //添加插件项目的鼠标提示
     tip_info += theApp.GetPlauginTooltipInfo().c_str();
-
+    tip_info.TrimLeft(_T("\r\n"));
     return tip_info;
 }
 
@@ -1143,16 +1131,6 @@ void CTaskBarDlg::UpdateToolTips()
 bool CTaskBarDlg::IsItemShow(DisplayItem item)
 {
     return (theApp.m_taskbar_data.display_item.Contains(item));
-}
-
-bool CTaskBarDlg::IsShowCpuMemory()
-{
-    return (theApp.m_taskbar_data.display_item.Contains(TDI_CPU) || theApp.m_taskbar_data.display_item.Contains(TDI_MEMORY));
-}
-
-bool CTaskBarDlg::IsShowNetSpeed()
-{
-    return (theApp.m_taskbar_data.display_item.Contains(TDI_UP) || theApp.m_taskbar_data.display_item.Contains(TDI_DOWN));
 }
 
 bool CTaskBarDlg::IsTaskbarCloseToIconEnable(bool taskbar_wnd_on_left)

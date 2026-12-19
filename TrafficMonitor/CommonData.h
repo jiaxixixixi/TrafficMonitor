@@ -271,9 +271,6 @@ struct GeneralSettingData
     bool auto_run_by_task_scheduler{ false };   //是否通过任务计划程序实现开机自启
     bool show_notify_icon{ true };    //显示通知区域图标
 //通知消息
-    bool traffic_tip_enable{ false };       //是否启用流量超出时提示
-    int traffic_tip_value;                  //要提示的流量临界值
-    int traffic_tip_unit{};                 //要提示的流量值的单位（0: MB, 1: GB）
 
     struct NotifyTipSettings        //超过某个值时弹出提示的设置
     {

@@ -380,8 +380,7 @@ public:
         MI_MAIN_BOARD_TEMP,     /**< 主板温度 */
         MI_HDD_USAGE,           /**< 硬盘利用率 */
         MI_CPU_FREQ,            /**< CPU频率 */
-        MI_TODAY_UP_TRAFFIC,    /**< 今日上传流量 */
-        MI_TODAY_DOWN_TRAFFIC   /**< 今日下载流量 */
+        // Values 11 and 12 are retired. Keep future IDs stable.
     };
 
     /**

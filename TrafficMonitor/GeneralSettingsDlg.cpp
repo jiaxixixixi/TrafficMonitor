@@ -46,9 +46,7 @@ void CGeneralSettingsDlg::CheckTaskbarDisplayItem()
 
 void CGeneralSettingsDlg::SetControlMouseWheelEnable(bool enable)
 {
-    m_traffic_tip_combo.SetMouseWheelEnable(enable);
     m_language_combo.SetMouseWheelEnable(enable);
-    m_traffic_tip_edit.SetMouseWheelEnable(enable);
     m_memory_tip_edit.SetMouseWheelEnable(enable);
     m_monitor_span_edit.SetMouseWheelEnable(enable);
     m_cpu_temp_tip_edit.SetMouseWheelEnable(enable);
@@ -85,13 +83,6 @@ bool CGeneralSettingsDlg::InitializeControls()
         { CtrlTextInfo::L3, IDC_LANGUAGE_COMBO }
         });
 
-    //调整“今日使用流量已达到”这一行控件的水平位置
-    RepositionTextBasedControls({
-        { CtrlTextInfo::L4, IDC_TODAY_TRAFFIC_TIP_CHECK, CtrlTextInfo::W24 },
-        { CtrlTextInfo::L3, IDC_TODAY_TRAFFIC_TIP_EDIT },
-        { CtrlTextInfo::L2, IDC_TODAY_TRAFFIC_TIP_COMBO },
-        { CtrlTextInfo::L1, IDC_TODAY_TRAFFIC_BACK_STATIC}
-        });
     //调整“内存使用率已达到”、“温度已达到”这几行控件的水平位置
     RepositionTextBasedControls({
         { CtrlTextInfo::L4, IDC_MEMORY_USAGE_TIP_CHECK, CtrlTextInfo::W24 },
@@ -182,8 +173,6 @@ bool CGeneralSettingsDlg::IsMonitorTimeSpanModified() const
 void CGeneralSettingsDlg::DoDataExchange(CDataExchange* pDX)
 {
     CTabDlg::DoDataExchange(pDX);
-    DDX_Control(pDX, IDC_TODAY_TRAFFIC_TIP_EDIT, m_traffic_tip_edit);
-    DDX_Control(pDX, IDC_TODAY_TRAFFIC_TIP_COMBO, m_traffic_tip_combo);
     DDX_Control(pDX, IDC_MEMORY_USAGE_TIP_EDIT, m_memory_tip_edit);
     DDX_Control(pDX, IDC_LANGUAGE_COMBO, m_language_combo);
     DDX_Control(pDX, IDC_MONITOR_SPAN_EDIT, m_monitor_span_edit);
@@ -199,8 +188,6 @@ void CGeneralSettingsDlg::DoDataExchange(CDataExchange* pDX)
 
 void CGeneralSettingsDlg::SetControlEnable()
 {
-    m_traffic_tip_edit.EnableWindow(m_data.traffic_tip_enable);
-    m_traffic_tip_combo.EnableWindow(m_data.traffic_tip_enable);
     m_memory_tip_edit.EnableWindow(m_data.memory_usage_tip.enable);
     m_cpu_temp_tip_edit.EnableWindow(m_data.cpu_temp_tip.enable);
     m_gpu_temp_tip_edit.EnableWindow(m_data.gpu_temp_tip.enable);
@@ -222,7 +209,6 @@ BEGIN_MESSAGE_MAP(CGeneralSettingsDlg, CTabDlg)
     ON_BN_CLICKED(IDC_CHECK_NOW_BUTTON, &CGeneralSettingsDlg::OnBnClickedCheckNowButton)
     ON_BN_CLICKED(IDC_CHECK_UPDATE_CHECK, &CGeneralSettingsDlg::OnBnClickedCheckUpdateCheck)
     ON_BN_CLICKED(IDC_AUTO_RUN_CHECK, &CGeneralSettingsDlg::OnBnClickedAutoRunCheck)
-    ON_BN_CLICKED(IDC_TODAY_TRAFFIC_TIP_CHECK, &CGeneralSettingsDlg::OnBnClickedTodayTrafficTipCheck)
     ON_BN_CLICKED(IDC_MEMORY_USAGE_TIP_CHECK, &CGeneralSettingsDlg::OnBnClickedMemoryUsageTipCheck)
     ON_BN_CLICKED(IDC_OPEN_CONFIG_PATH_BUTTON, &CGeneralSettingsDlg::OnBnClickedOpenConfigPathButton)
     ON_BN_CLICKED(IDC_SHOW_ALL_CONNECTION_CHECK, &CGeneralSettingsDlg::OnBnClickedShowAllConnectionCheck)
@@ -325,12 +311,6 @@ BOOL CGeneralSettingsDlg::OnInitDialog()
 
     ((CButton*)GetDlgItem(IDC_AUTO_RUN_CHECK))->SetCheck(m_data.auto_run);
 
-    ((CButton*)GetDlgItem(IDC_TODAY_TRAFFIC_TIP_CHECK))->SetCheck(m_data.traffic_tip_enable);
-    m_traffic_tip_edit.SetRange(1, 32767);
-    m_traffic_tip_edit.SetValue(m_data.traffic_tip_value);
-    m_traffic_tip_combo.AddString(_T("MB"));
-    m_traffic_tip_combo.AddString(_T("GB"));
-    m_traffic_tip_combo.SetCurSel(m_data.traffic_tip_unit);
     CheckDlgButton(IDC_MEMORY_USAGE_TIP_CHECK, m_data.memory_usage_tip.enable);
     m_memory_tip_edit.SetRange(1, 100);
     m_memory_tip_edit.SetValue(m_data.memory_usage_tip.tip_value);
@@ -485,11 +465,6 @@ void CGeneralSettingsDlg::OnOK()
 {
     // TODO: 在此添加专用代码和/或调用基类
     //获取消息提示的设置
-    m_data.traffic_tip_value = m_traffic_tip_edit.GetValue();
-    if (m_data.traffic_tip_value < 1) m_data.traffic_tip_value = 1;
-    if (m_data.traffic_tip_value > 32767) m_data.traffic_tip_value = 32767;
-    m_data.traffic_tip_unit = m_traffic_tip_combo.GetCurSel();
-
     auto checkTipValue = [](int& value)
     {
         if (value < 1) value = 1;
@@ -542,14 +517,6 @@ void CGeneralSettingsDlg::OnOK()
     //m_taskbar_item_modified = (theApp.m_taskbar_data.display_item != taskbar_displat_item_ori);
 
     CTabDlg::OnOK();
-}
-
-
-void CGeneralSettingsDlg::OnBnClickedTodayTrafficTipCheck()
-{
-    // TODO: 在此添加控件通知处理程序代码
-    m_data.traffic_tip_enable = (IsDlgButtonChecked(IDC_TODAY_TRAFFIC_TIP_CHECK) != 0);
-    SetControlEnable();
 }
 
 

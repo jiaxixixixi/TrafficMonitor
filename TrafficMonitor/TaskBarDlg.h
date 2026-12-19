@@ -212,8 +212,6 @@ public:
     bool IsTasksbarOnTopOrBottom() const { return m_taskbar_on_top_or_bottom; }
 
     static bool IsItemShow(DisplayItem item);
-    static bool IsShowCpuMemory();
-    static bool IsShowNetSpeed();
 
     CommonDisplayItem GetClickedItem() const { return m_clicked_item; }
 

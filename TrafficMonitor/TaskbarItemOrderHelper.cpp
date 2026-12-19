@@ -13,6 +13,7 @@ CTaskbarItemOrderHelper::CTaskbarItemOrderHelper(bool displayed_only)
 
 void CTaskbarItemOrderHelper::Init()
 {
+    m_all_item_in_default_order.clear();
     for (const auto& item : theApp.m_plugins.AllDisplayItemsWithPlugins())
     {
         m_all_item_in_default_order.push_back(item);
@@ -42,9 +43,12 @@ void CTaskbarItemOrderHelper::FromString(const std::wstring& str)
     m_item_order.clear();
     std::vector<std::wstring> str_list;
     CCommon::StringSplit(str, L',', str_list);
+    // A retired built-in occupied the last slot before plugin IDs.
+    const int reserved = static_cast<int>(AllDisplayItems.size());
     for (const auto& s : str_list)
     {
-        m_item_order.push_back(_wtoi(s.c_str()));
+        const int id = _wtoi(s.c_str());
+        if (id != reserved) m_item_order.push_back(id > reserved ? id - 1 : id);
     }
     NormalizeItemOrder();
 }
@@ -52,9 +56,10 @@ void CTaskbarItemOrderHelper::FromString(const std::wstring& str)
 std::wstring CTaskbarItemOrderHelper::ToString() const
 {
     std::wstring result;
+    const int reserved = static_cast<int>(AllDisplayItems.size());
     for (int i : m_item_order)
     {
-        result += std::to_wstring(i);
+        result += std::to_wstring(i >= reserved ? i + 1 : i);
         result.push_back(L',');
     }
     if (!m_item_order.empty())

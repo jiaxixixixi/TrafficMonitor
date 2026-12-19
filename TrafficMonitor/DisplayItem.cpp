@@ -78,7 +78,6 @@ CString CommonDisplayItem::GetItemName() const
         case TDI_MAIN_BOARD_TEMP: return CCommon::LoadText(IDS_MAINBOARD_TEMPERATURE);
         case TDI_HDD_USAGE: return CCommon::LoadText(IDS_HDD_USAGE);
         case TDI_CPU_FREQ: return CCommon::LoadText(IDS_CPU_FREQ);
-        case TDI_TODAY_TRAFFIC: return CCommon::LoadText(IDS_TRAFFIC_USED);
         default:
             ASSERT(false);
             break;
@@ -107,9 +106,6 @@ std::wstring CommonDisplayItem::DefaultString() const
             break;
         case TDI_TOTAL_SPEED:
             default_text = _T("↑↓: ");
-            break;
-        case TDI_TODAY_TRAFFIC:
-            default_text = CCommon::LoadText(IDS_TRAFFIC_USED, _T(": "));
             break;
         case TDI_CPU:
             default_text = _T("CPU: ");
@@ -169,7 +165,6 @@ const wchar_t* CommonDisplayItem::GetItemIniKeyName() const
         case TDI_HDD_USAGE: return L"hdd_string";
         case TDI_TOTAL_SPEED: return L"total_speed_string";
         case TDI_CPU_FREQ: return L"cpu_freq_string";
-        case TDI_TODAY_TRAFFIC: return L"today_traffic_string";
         }
         ASSERT(FALSE);
         return L"";
@@ -250,10 +245,6 @@ CString CommonDisplayItem::GetItemValueText() const
         //CPU频率
         case TDI_CPU_FREQ:
             str_value = CCommon::FreqToString(theApp.m_cpu_freq, config);
-            break;
-        //总流量
-        case TDI_TODAY_TRAFFIC:
-            str_value = CCommon::KBytesToString((theApp.m_today_up_traffic + theApp.m_today_down_traffic) / 1024u);
             break;
         default:
             break;
@@ -343,15 +334,6 @@ CString CommonDisplayItem::GetItemValueSampleText() const
                 sample_str = _T("1.00 GHz");
             else
                 sample_str = _T("1.00GHz");
-        }
-            break;
-        //流量
-        case TDI_TODAY_TRAFFIC:
-        {
-            if (theApp.m_taskbar_data.separate_value_unit_with_space)
-                sample_str = _T("999.99 MB");
-            else
-                sample_str = _T("999.99MB");
         }
             break;
         }

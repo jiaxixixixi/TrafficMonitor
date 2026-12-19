@@ -641,11 +641,6 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     unsigned flags = 0;
     ULONGLONG down = 0, up = 0;
     NetworkReading reading{};
-    {
-        std::lock_guard<std::mutex> lock(m_network_lock);
-        reading = m_network_reading;
-    }
-    reading.received = reading.sent = 0;
     const auto now = GetTickCount64();
     if (GetIfTable2(&raw) == NO_ERROR && raw) {
         std::unique_ptr<MIB_IF_TABLE2, decltype(&FreeMibTable)> table(raw, &FreeMibTable);
@@ -691,17 +686,8 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
             reading.sent = up * 1000 / delta;
             m_network_tick = now;
             m_last_network.swap(next);
-        } else down = up = 0;
+        }
     }
-    SYSTEMTIME date{};
-    GetLocalTime(&date);
-    const DWORD key = date.wYear * 10000u + date.wMonth * 100u + date.wDay;
-    if (key != m_usage_date) {
-        m_usage_date = key;
-        reading.todayUp = reading.todayDown = 0;
-    }
-    reading.todayUp += up;
-    reading.todayDown += down;
     {
         std::lock_guard<std::mutex> lock(m_network_lock);
         m_network_reading = reading;
@@ -1037,25 +1023,6 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
         static int main_board_temp_notify_time{ -theApp.m_notify_interval };        //记录上次弹出提示时的时间
         checkNotifyTip(theApp.m_general_data.mainboard_temp_tip, theApp.m_main_board_temperature, last_main_board_temp, main_board_temp_notify_time, info.GetString());
 
-
-        //检查是否要弹出流量使用超出提示
-        if (theApp.m_general_data.traffic_tip_enable)
-        {
-            static __int64 last_today_traffic;
-            __int64 traffic_tip_value;
-            if (theApp.m_general_data.traffic_tip_unit == 0)
-                traffic_tip_value = static_cast<__int64>(theApp.m_general_data.traffic_tip_value) * 1024 * 1024;
-            else
-                traffic_tip_value = static_cast<__int64>(theApp.m_general_data.traffic_tip_value) * 1024 * 1024 * 1024;
-
-            __int64 today_traffic = theApp.m_today_up_traffic + theApp.m_today_down_traffic;
-            if (last_today_traffic < traffic_tip_value && today_traffic >= traffic_tip_value)
-            {
-                CString info = CCommon::LoadText(IDS_TODAY_TRAFFIC_EXCEED, CCommon::DataSizeToString(today_traffic));
-                ShowNotifyTip(CCommon::LoadText(_T("TrafficMonitor "), IDS_NOTIFY, _T("")), info.GetString());
-            }
-            last_today_traffic = today_traffic;
-        }
 
         CWindowsSettingHelper::CheckWindows10LightTheme();        //每隔1秒钟检查一下当前系统是否为白色主题
 
@@ -1559,8 +1526,6 @@ afx_msg LRESULT CTrafficMonitorDlg::OnMonitorInfoUpdated(WPARAM wParam, LPARAM l
         std::lock_guard<std::mutex> lock(m_network_lock);
         theApp.m_in_speed = m_network_reading.received;
         theApp.m_out_speed = m_network_reading.sent;
-        theApp.m_today_up_traffic = m_network_reading.todayUp;
-        theApp.m_today_down_traffic = m_network_reading.todayDown;
     }
     if (wParam & 1) IniConnection();
     else if ((wParam & 2) && theApp.m_cfg_data.m_auto_select) {

@@ -101,9 +101,6 @@ void CTrafficMonitorApp::LoadConfig()
         AutoSelectNotifyIcon();
 
 
-    m_general_data.traffic_tip_enable = ini.GetBool(L"notify_tip", L"traffic_tip_enable", false);
-    m_general_data.traffic_tip_value = ini.GetInt(L"notify_tip", L"traffic_tip_value", 200);
-    m_general_data.traffic_tip_unit = ini.GetInt(L"notify_tip", L"traffic_tip_unit", 0);
     m_general_data.memory_usage_tip.enable = ini.GetBool(L"notify_tip", L"memory_usage_tip_enable", false);
     m_general_data.memory_usage_tip.tip_value = ini.GetInt(L"notify_tip", L"memory_tip_value", 80);
     m_general_data.cpu_temp_tip.enable = ini.GetBool(L"notify_tip", L"cpu_temperature_tip_enable", false);
@@ -270,9 +267,6 @@ void CTrafficMonitorApp::SaveConfig()
     ini.WriteInt(L"config", L"notify_icon_selected", m_cfg_data.m_notify_icon_selected);
     ini.WriteBool(L"config", L"notify_icon_auto_adapt", m_cfg_data.m_notify_icon_auto_adapt);
 
-    ini.WriteBool(L"notify_tip", L"traffic_tip_enable", m_general_data.traffic_tip_enable);
-    ini.WriteInt(L"notify_tip", L"traffic_tip_value", m_general_data.traffic_tip_value);
-    ini.WriteInt(L"notify_tip", L"traffic_tip_unit", m_general_data.traffic_tip_unit);
     ini.WriteBool(L"notify_tip", L"memory_usage_tip_enable", m_general_data.memory_usage_tip.enable);
     ini.WriteInt(L"notify_tip", L"memory_tip_value", m_general_data.memory_usage_tip.tip_value);
     ini.WriteBool(L"notify_tip", L"cpu_temperature_tip_enable", m_general_data.cpu_temp_tip.enable);
@@ -1249,42 +1243,30 @@ double CTrafficMonitorApp::GetMonitorValue(MonitorItem item)
     case MI_MAIN_BOARD_TEMP: return m_main_board_temperature;
     case MI_HDD_USAGE: return m_hdd_usage;
     case MI_CPU_FREQ: return m_cpu_freq;
-    case MI_TODAY_UP_TRAFFIC: return m_today_up_traffic;
-    case MI_TODAY_DOWN_TRAFFIC: return m_today_down_traffic;
     }
     return 0.0;
 }
 
 const wchar_t* CTrafficMonitorApp::GetMonitorValueString(MonitorItem item, int)
 {
-    static CString str_value;
-    if (item == MI_TODAY_UP_TRAFFIC)
+    thread_local CString str_value;
+    DisplayItem display_item{};
+    switch (item)
     {
-        str_value = CCommon::KBytesToString(theApp.m_today_up_traffic / 1024u);
+    case MI_UP: display_item = DisplayItem::TDI_UP; break;
+    case MI_DOWN: display_item = DisplayItem::TDI_DOWN; break;
+    case MI_CPU: display_item = DisplayItem::TDI_CPU; break;
+    case MI_MEMORY: display_item = DisplayItem::TDI_MEMORY; break;
+    case MI_GPU_USAGE: display_item = DisplayItem::TDI_GPU_USAGE; break;
+    case MI_CPU_TEMP: display_item = DisplayItem::TDI_CPU_TEMP; break;
+    case MI_GPU_TEMP: display_item = DisplayItem::TDI_GPU_TEMP; break;
+    case MI_HDD_TEMP: display_item = DisplayItem::TDI_HDD_TEMP; break;
+    case MI_MAIN_BOARD_TEMP: display_item = DisplayItem::TDI_MAIN_BOARD_TEMP; break;
+    case MI_HDD_USAGE: display_item = DisplayItem::TDI_HDD_USAGE; break;
+    case MI_CPU_FREQ: display_item = DisplayItem::TDI_CPU_FREQ; break;
+    default: return L"";
     }
-    else if (item == MI_TODAY_DOWN_TRAFFIC)
-    {
-        str_value = CCommon::KBytesToString(theApp.m_today_down_traffic / 1024u);
-    }
-    else
-    {
-        DisplayItem display_item{};
-        switch (item)
-        {
-        case MI_UP: display_item = DisplayItem::TDI_UP; break;
-        case MI_DOWN: display_item = DisplayItem::TDI_DOWN; break;
-        case MI_CPU: display_item = DisplayItem::TDI_CPU; break;
-        case MI_MEMORY: display_item = DisplayItem::TDI_MEMORY; break;
-        case MI_GPU_USAGE: display_item = DisplayItem::TDI_GPU_USAGE; break;
-        case MI_CPU_TEMP: display_item = DisplayItem::TDI_CPU_TEMP; break;
-        case MI_GPU_TEMP: display_item = DisplayItem::TDI_GPU_TEMP; break;
-        case MI_HDD_TEMP: display_item = DisplayItem::TDI_HDD_TEMP; break;
-        case MI_MAIN_BOARD_TEMP: display_item = DisplayItem::TDI_MAIN_BOARD_TEMP; break;
-        case MI_HDD_USAGE: display_item = DisplayItem::TDI_HDD_USAGE; break;
-        case MI_CPU_FREQ: display_item = DisplayItem::TDI_CPU_FREQ; break;
-        }
-        str_value = CommonDisplayItem(display_item).GetItemValueText();
-    }
+    str_value = CommonDisplayItem(display_item).GetItemValueText();
     return str_value.GetString();
 }
 

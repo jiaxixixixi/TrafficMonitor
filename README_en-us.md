@@ -81,7 +81,6 @@ Note: Since version 1.86, the TrafficMonitor Lite version also provides monitori
 * If multiple network adapters are available, users can automatically or manually select networks to connect 
 * Display network connection details
 * Support embedded display in taskbar
-* In-memory traffic totals since startup or local midnight, whichever is later
 * Hardware information monitoring
 * Plug-in system
 

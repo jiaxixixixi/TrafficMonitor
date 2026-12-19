@@ -7,7 +7,11 @@
 #include "NetworkInfoDlg.h"
 #include "afxdialogex.h"
 
-
+namespace {
+    constexpr int kUptimeRow = 9;
+    constexpr int kIPv4Row = 10;
+    constexpr int kIPv6Row = 11;
+}
 // CNetworkInfoDlg 对话框
 
 IMPLEMENT_DYNAMIC(CNetworkInfoDlg, CBaseDialog)
@@ -97,23 +101,6 @@ void CNetworkInfoDlg::ShowInfo()
     default: temp = CCommon::LoadText(IDS_UNKNOW_STATUS); break;
     }
     m_info_list.SetItemText(8, 1, temp);
-    //已接收字节数
-    temp.Format(_T("%s (%s)"), CCommon::IntToString(network_info.dwInOctets, true, true), CCommon::DataSizeToString(network_info.dwInOctets));
-    m_info_list.SetItemText(9, 1, temp);
-    //已发送字节数
-    temp.Format(_T("%s (%s)"), CCommon::IntToString(network_info.dwOutOctets, true, true), CCommon::DataSizeToString(network_info.dwOutOctets));
-    m_info_list.SetItemText(10, 1, temp);
-    //自程序启动以来已接收字节数
-    unsigned __int64 in_bytes_since_start;
-    in_bytes_since_start = network_info.dwInOctets - GetConnection(m_connection_selected).in_bytes;
-    temp.Format(_T("%s (%s)"), CCommon::IntToString(in_bytes_since_start, true, true), CCommon::DataSizeToString(in_bytes_since_start));
-    m_info_list.SetItemText(11, 1, temp);
-    //自程序启动以来已发送字节数
-    unsigned __int64 out_bytes_since_start;
-    out_bytes_since_start = network_info.dwOutOctets - GetConnection(m_connection_selected).out_bytes;
-    temp.Format(_T("%s (%s)"), CCommon::IntToString(out_bytes_since_start, true, true), CCommon::DataSizeToString(out_bytes_since_start));
-    m_info_list.SetItemText(12, 1, temp);
-
     //显示当前选择指示
     CString str;
     str.Format(_T("%d/%d"), m_connection_selected + 1, m_connections.size());
@@ -134,7 +121,7 @@ void CNetworkInfoDlg::GetProgramElapsedTime()
     time = CCommon::CompareSystemTime(current_time, m_start_time);
     CString temp;
     temp.Format(CCommon::LoadText(IDS_HOUR_MINUTE_SECOND), time.wHour, time.wMinute, time.wSecond);
-    m_info_list.SetItemText(13, 1, temp);
+    m_info_list.SetItemText(kUptimeRow, 1, temp);
 }
 
 MIB_IFROW& CNetworkInfoDlg::GetConnectIfTable(int connection_index)
@@ -227,23 +214,11 @@ BOOL CNetworkInfoDlg::OnInitDialog()
     m_info_list.InsertItem(6, CCommon::LoadText(IDS_SUBNET_MASK));
     m_info_list.InsertItem(7, CCommon::LoadText(IDS_DEFAULT_GATEWAY));
     m_info_list.InsertItem(8, CCommon::LoadText(IDS_OPERATIONAL_STATUS));
-    m_info_list.InsertItem(9, CCommon::LoadText(IDS_BYTES_RECEIVED));
-    m_info_list.InsertItem(10, CCommon::LoadText(IDS_BYTES_SENT));
-    m_info_list.InsertItem(11, CCommon::LoadText(IDS_BYTES_RECEIVED_SINCE_START));
-    m_info_list.InsertItem(12, CCommon::LoadText(IDS_BYTES_SENT_SINCE_START));
-    m_info_list.InsertItem(13, CCommon::LoadText(IDS_PROGRAM_ELAPSED_TIME));
-    m_info_list.InsertItem(14, CCommon::LoadText(IDS_INTERNET_IP_ADDRESS, _T(" (ipv4)")));
-    m_info_list.InsertItem(15, CCommon::LoadText(IDS_INTERNET_IP_ADDRESS, _T(" (ipv6)")));
-    //if (theApp.m_cfg_data.m_show_internet_ip)
-    //{
-    //	m_info_list.SetItemText(14, 1, CCommon::LoadText(IDS_ACQUIRING, _T("...")));
-    //	m_info_list.SetItemText(15, 1, CCommon::LoadText(IDS_ACQUIRING, _T("...")));
-    //}
-    //else
-    //{
-    m_info_list.SetItemText(14, 1, CCommon::LoadText(IDS_DOUBLE_CLICK_TO_ACQUIRE));
-    m_info_list.SetItemText(15, 1, CCommon::LoadText(IDS_DOUBLE_CLICK_TO_ACQUIRE));
-    //}
+    m_info_list.InsertItem(kUptimeRow, CCommon::LoadText(IDS_PROGRAM_ELAPSED_TIME));
+    m_info_list.InsertItem(kIPv4Row, CCommon::LoadText(IDS_INTERNET_IP_ADDRESS, _T(" (ipv4)")));
+    m_info_list.InsertItem(kIPv6Row, CCommon::LoadText(IDS_INTERNET_IP_ADDRESS, _T(" (ipv6)")));
+    m_info_list.SetItemText(kIPv4Row, 1, CCommon::LoadText(IDS_DOUBLE_CLICK_TO_ACQUIRE));
+    m_info_list.SetItemText(kIPv6Row, 1, CCommon::LoadText(IDS_DOUBLE_CLICK_TO_ACQUIRE));
 
     //显示列表中的信息
     LOGFONT lf{};
@@ -356,8 +331,8 @@ void CNetworkInfoDlg::OnTimer(UINT_PTR nIDEvent)
         if (m_lookup && m_lookup->ready.load()) {
             for (int n=0; n<2; ++n) {
                 const auto& value = m_lookup->values[n];
-                if (value.empty()) m_info_list.SetItemText(14+n,1,CCommon::LoadText(IDS_GET_FAILED));
-                else m_info_list.SetItemText(14+n,1,value.c_str());
+                if (value.empty()) m_info_list.SetItemText(kIPv4Row+n,1,CCommon::LoadText(IDS_GET_FAILED));
+                else m_info_list.SetItemText(kIPv4Row+n,1,value.c_str());
             }
             m_ip_acquired = !m_lookup->values[0].empty() || !m_lookup->values[1].empty();
             m_lookup.reset();
@@ -388,10 +363,10 @@ void CNetworkInfoDlg::OnNMDblclkInfoList1(NMHDR* pNMHDR, LRESULT* pResult)
 {
     LPNMITEMACTIVATE pNMItemActivate = reinterpret_cast<LPNMITEMACTIVATE>(pNMHDR);
     // TODO: 在此添加控件通知处理程序代码
-    if (!m_lookup && !m_ip_acquired && (pNMItemActivate->iItem == 14 || pNMItemActivate->iItem == 15))
+    if (!m_lookup && !m_ip_acquired && (pNMItemActivate->iItem == kIPv4Row || pNMItemActivate->iItem == kIPv6Row))
     {
-        m_info_list.SetItemText(14, 1, CCommon::LoadText(IDS_ACQUIRING, _T("...")));
-        m_info_list.SetItemText(15, 1, CCommon::LoadText(IDS_ACQUIRING, _T("...")));
+        m_info_list.SetItemText(kIPv4Row, 1, CCommon::LoadText(IDS_ACQUIRING, _T("...")));
+        m_info_list.SetItemText(kIPv6Row, 1, CCommon::LoadText(IDS_ACQUIRING, _T("...")));
         m_lookup = std::make_shared<Lookup>();
         auto* owner = new std::shared_ptr<Lookup>(m_lookup);
         if (!AfxBeginThread(GetInternetIPThreadFunc, owner)) {

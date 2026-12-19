@@ -82,8 +82,6 @@ void CAdapterCommon::GetIfTableInfo(vector<NetWorkConection>& adapters, MIB_IFTA
             const auto& row = pIfTable->table[i];
             if (row.dwIndex != a.interfaceIndex) continue;
             a.index = static_cast<int>(i);
-            a.in_bytes = row.dwInOctets;
-            a.out_bytes = row.dwOutOctets;
             a.description_2 = reinterpret_cast<const char*>(row.bDescr);
             return false;
         }
@@ -102,8 +100,6 @@ void CAdapterCommon::GetAllIfTableInfo(vector<NetWorkConection>& adapters, MIB_I
 		connection.description = connection.description_2 = (const char*)pIfTable->table[i].bDescr;
         connection.index = static_cast<int>(i);
         connection.interfaceIndex = pIfTable->table[i].dwIndex;
-		connection.in_bytes = pIfTable->table[i].dwInOctets;
-		connection.out_bytes = pIfTable->table[i].dwOutOctets;
 		for (size_t j{}; j < adapters_tmp.size(); j++)
 		{
             if (connection.interfaceIndex == adapters_tmp[j].interfaceIndex)

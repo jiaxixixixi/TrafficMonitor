@@ -47,6 +47,8 @@ void CSettingsHelper::LoadTaskbarWndColors(const wchar_t* AppName, const wchar_t
     COLORREF default_color = _wtoi(default_str);
     for (auto iter = theApp.m_plugins.AllDisplayItemsWithPlugins().begin(); iter != theApp.m_plugins.AllDisplayItemsWithPlugins().end(); ++iter)
     {
+        // Preserve the two legacy color slots preceding plugin colors.
+        if (index == AllDisplayItems.size() * 2) index += 2;
         if (index < split_result.size())
             text_colors[*iter].label = _wtoi(split_result[index].c_str());
         //else if (!split_result.empty())
@@ -74,8 +76,13 @@ void CSettingsHelper::LoadTaskbarWndColors(const wchar_t* AppName, const wchar_t
 void CSettingsHelper::SaveTaskbarWndColors(const wchar_t* AppName, const wchar_t* KeyName, const std::map<CommonDisplayItem, TaskbarItemColor>& text_colors)
 {
     CString str;
+    bool firstPlugin = true;
     for (auto iter = text_colors.begin(); iter != text_colors.end(); ++iter)
     {
+        if (firstPlugin && iter->first.IsPlugin()) {
+            str += _T("0,0,");
+            firstPlugin = false;
+        }
         CString tmp;
         tmp.Format(_T("%d,%d,"), iter->second.label, iter->second.value);
         str += tmp;
