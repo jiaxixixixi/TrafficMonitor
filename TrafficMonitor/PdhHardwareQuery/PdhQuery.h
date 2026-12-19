@@ -19,6 +19,8 @@ protected:
     bool QueryValues(std::vector<CounterValueItem>& values);
 
 protected:
+    std::vector<ULONGLONG> m_buffer;
+    std::vector<CounterValueItem> m_values;
     HQUERY query = nullptr;
     HCOUNTER counter = nullptr;
     bool isInitialized = false;

@@ -462,7 +462,12 @@ void CTaskBarDlg::DrawPluginItem(IDrawCommon& drawer, IPluginItem* item, CRect r
             value_alignment = IDrawCommon::Alignment::CENTER;
         else if (!left_align_text && theApp.m_taskbar_data.value_right_align)
             value_alignment = IDrawCommon::Alignment::RIGHT;
-        drawer.DrawWindowText(rect_value, item->GetItemValueText(), value_text_color, value_alignment);
+        const auto* value = item->GetItemValueText();
+        const auto* id = item->GetItemId();
+        if (id && (wcscmp(id,L"AudioMonitor.Output")==0 || wcsncmp(id,L"CodexUsage",10)==0))
+            DrawTaskbarLabel(drawer, rect_value, value, value_text_color, value_alignment);
+        else
+            drawer.DrawWindowText(rect_value, value, value_text_color, value_alignment);
     }
 }
 
@@ -837,20 +842,20 @@ void CTaskBarDlg::CalculateWindowSize()
                 auto plugin = iter->PluginItem();
                 if (plugin != nullptr && theApp.m_taskbar_data.plugin_display_item.Contains(plugin->GetItemId()))
                 {
-                    //标签宽度
-                    int& label_width{ item_widths[*iter].label_width };
-                    //数值宽度
-                    int& value_width{ item_widths[plugin].value_width };
+                    auto& width = item_widths[*iter];
                     if (plugin->IsCustomDraw())
-                    {
-                        label_width = 0;
-                        value_width = theApp.m_plugins.GetItemWidth(plugin, &dc);
-                    }
-                    else
-                    {
-                        CString lable_text = theApp.m_taskbar_data.disp_str.GetConst(plugin).c_str();
-                        label_width = dc.GetTextExtent(lable_text).cx;
-                        value_width = dc.GetTextExtent(plugin->GetItemValueSampleText()).cx;
+                        width.value_width = theApp.m_plugins.GetItemWidth(plugin, &dc);
+                    else {
+                        auto& cached = m_text_measurements[*iter];
+                        const auto& label = theApp.m_taskbar_data.disp_str.GetConst(plugin);
+                        const CString sample(plugin->GetItemValueSampleText());
+                        if (cached.label != label || cached.sample != sample) {
+                            cached.label = label;
+                            cached.sample = sample;
+                            cached.width.label_width = dc.GetTextExtent(label.c_str()).cx;
+                            cached.width.value_width = dc.GetTextExtent(sample).cx;
+                        }
+                        width = cached.width;
                     }
                 }
             }
@@ -871,6 +876,7 @@ void CTaskBarDlg::CalculateWindowSize()
         }
     }
 
+    m_item_rects.clear();
     m_item_widths.clear();
     auto item_order{ theApp.m_taskbar_data.item_order.GetAllDisplayItemsWithOrder() };
     for (const auto& item : item_order)
@@ -1310,9 +1316,6 @@ void CTaskBarDlg::OnInitMenu(CMenu* pMenu)
     case DoubleClickAction::CONNECTION_INFO:
         pMenu->SetDefaultItem(ID_NETWORK_INFO);
         break;
-    case DoubleClickAction::HISTORY_TRAFFIC:
-        pMenu->SetDefaultItem(ID_TRAFFIC_HISTORY);
-        break;
     case DoubleClickAction::SHOW_MORE_INFO:
         pMenu->SetDefaultItem(ID_SHOW_CPU_MEMORY2);
         break;
@@ -1362,7 +1365,7 @@ BOOL CTaskBarDlg::PreTranslateMessage(MSG* pMsg)
 
     if (pMsg->message == WM_KEYDOWN)
     {
-        bool ctrl = (GetKeyState(VK_CONTROL) & 0x80);
+        bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
         bool shift = (GetKeyState(VK_SHIFT) & 0x8000);
         bool alt = (GetKeyState(VK_MENU) & 0x8000);
         ITMPlugin* plugin = theApp.m_plugins.GetPluginByItem(m_clicked_item.PluginItem());
@@ -1432,9 +1435,6 @@ void CTaskBarDlg::OnLButtonDblClk(UINT nFlags, CPoint point)
     {
     case DoubleClickAction::CONNECTION_INFO:
         SendMessage(WM_COMMAND, ID_NETWORK_INFO);        //双击后弹出“连接详情”对话框
-        break;
-    case DoubleClickAction::HISTORY_TRAFFIC:
-        SendMessage(WM_COMMAND, ID_TRAFFIC_HISTORY);        //双击后弹出“历史流量统计”对话框
         break;
     case DoubleClickAction::SHOW_MORE_INFO:
         PostMessage(WM_COMMAND, ID_SHOW_CPU_MEMORY2);       //切换显示CPU和内存利用率
@@ -1522,6 +1522,7 @@ void CTaskBarDlg::OnPaint()
     try
     {
         ShowInfo(&dc);
+        m_graph_sample_due = false;
     }
     catch (CD3D10Exception1& ex)
     {
@@ -1571,29 +1572,15 @@ void CTaskBarDlg::OnPaint()
 
 void CTaskBarDlg::AddHisToList(CommonDisplayItem item_type, int current_usage_percent)
 {
-    int& data_count{ m_history_data_count[item_type] };
-    std::list<int>& list = m_map_history_data[item_type];
-    //将数累加到加链表的头部，直到添加的数据数量达到TASKBAR_GRAPH_STEP的倍数时计算平均数
-    if (data_count % TASKBAR_GRAPH_STEP == 0)
-    {
-        //计算前面累加的TASKBAR_GRAPH_STEP个数据的平均数
-        if (!list.empty())
-            list.front() /= TASKBAR_GRAPH_STEP;
-        //将新的数据添加到末尾
-        list.push_front(current_usage_percent);
-    }
-    else
-    {
-        //数累加到加链表的头部
-        list.front() += current_usage_percent;
-    }
-    size_t graph_max_length = m_item_rects[item_type].Width();
-    //判断是否超过最大长度，如果超过，将链表尾部数据移除
-    if (list.size() > graph_max_length)
-    {
-        list.pop_back();
-    }
-    data_count++;
+    if (!m_graph_sample_due) return;
+    auto& list = m_map_history_data[item_type];
+    const int width = m_item_rects[item_type].Width();
+    if (width <= 0) return;
+    // Index zero is reserved for the next sample by TryDrawGraph.
+    if (list.empty()) list.push_front(0);
+    list.front() = current_usage_percent;
+    list.push_front(0);
+    while (list.size() > static_cast<size_t>(width)) list.pop_back();
 }
 
 int CTaskBarDlg::CalculateNetspeedPercent(unsigned __int64 net_speed)

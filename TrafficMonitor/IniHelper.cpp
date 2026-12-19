@@ -249,9 +249,10 @@ bool CIniHelper::Save()
 {
     if (m_file_path.empty())
         return false;
-    ofstream file_stream{ m_file_path };
-    if(file_stream.fail())
-        return false;
+    const auto temporary = m_file_path + L"." + std::to_wstring(GetCurrentProcessId()) + L"." +
+        std::to_wstring(GetCurrentThreadId()) + L".tmp";
+    ofstream file_stream{ temporary };
+    if (file_stream.fail()) return false;
     string ini_str{ CCommon::UnicodeToStr(m_ini_str.c_str(), m_save_as_utf8) };
     if (m_save_as_utf8)     //如果以UTF8编码保存，先插入BOM
     {
@@ -264,7 +265,10 @@ bool CIniHelper::Save()
 
     file_stream << ini_str;
     file_stream.close();
-    return !file_stream.fail();
+    if (!file_stream.fail() && MoveFileExW(temporary.c_str(), m_file_path.c_str(),
+        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    DeleteFileW(temporary.c_str());
+    return false;
 }
 
 void CIniHelper::UnEscapeString(wstring& str)

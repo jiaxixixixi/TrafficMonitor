@@ -33,9 +33,6 @@
     <Filter Include="源文件和头文件\对话框类\选项设置对话框">
       <UniqueIdentifier>{98909116-8f3b-47d0-8e3f-ef90b29a2acc}</UniqueIdentifier>
     </Filter>
-    <Filter Include="源文件和头文件\对话框类\HistoryTrafficDlg">
-      <UniqueIdentifier>{feb21fbc-174b-4c26-aaa7-9f4b5e6ddd99}</UniqueIdentifier>
-    </Filter>
     <Filter Include="源文件和头文件\对话框类\NetworkInfoDlg">
       <UniqueIdentifier>{cb7cc4d3-21ca-46e1-ab0e-a35ca66a5603}</UniqueIdentifier>
     </Filter>
@@ -76,9 +73,6 @@
     <Filter Include="源文件和头文件\派生的控件类\LinkStatic">
       <UniqueIdentifier>{6fce899f-3e92-40c2-a69b-ffcfb4a4c19f}</UniqueIdentifier>
     </Filter>
-    <Filter Include="源文件和头文件\公共的类\CalendarHelper">
-      <UniqueIdentifier>{9fa66474-d19b-4357-9813-e511bb20c722}</UniqueIdentifier>
-    </Filter>
     <Filter Include="源文件和头文件\公共的类\AdapterCommon">
       <UniqueIdentifier>{75cd7f4d-06b2-467e-9960-994560da6e7b}</UniqueIdentifier>
     </Filter>
@@ -118,9 +112,6 @@
     <Filter Include="源文件和头文件\对话框类\选项设置对话框\AutoAdaptSettingsDlg">
       <UniqueIdentifier>{2393c651-03a5-467c-a927-a3e99fdc48c4}</UniqueIdentifier>
     </Filter>
-    <Filter Include="源文件和头文件\公共的类\HistoryTrafficFile">
-      <UniqueIdentifier>{5bf9c8c3-2115-4e6d-897c-432303615271}</UniqueIdentifier>
-    </Filter>
     <Filter Include="测试">
       <UniqueIdentifier>{df6d5fed-e1e8-4538-b028-f046ac67ad3f}</UniqueIdentifier>
     </Filter>
@@ -129,9 +120,6 @@
     </Filter>
     <Filter Include="源文件和头文件\对话框类\选项设置对话框\DisplayTextSettingDlg">
       <UniqueIdentifier>{b6c785d6-4031-46d1-b224-4dd87a34404e}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="源文件和头文件\派生的控件类\HistoryTrafficListCtrl">
-      <UniqueIdentifier>{74012c97-afb7-4e09-8b11-4e2945c37449}</UniqueIdentifier>
     </Filter>
     <Filter Include="源文件和头文件\派生的控件类\ListCtrlEx">
       <UniqueIdentifier>{44872bda-27ce-407a-b5a7-fa9524bfb83c}</UniqueIdentifier>
@@ -289,9 +277,6 @@
     <ClInclude Include="GeneralSettingsDlg.h">
       <Filter>源文件和头文件\对话框类\选项设置对话框</Filter>
     </ClInclude>
-    <ClInclude Include="HistoryTrafficDlg.h">
-      <Filter>源文件和头文件\对话框类\HistoryTrafficDlg</Filter>
-    </ClInclude>
     <ClInclude Include="NetworkInfoDlg.h">
       <Filter>源文件和头文件\对话框类\NetworkInfoDlg</Filter>
     </ClInclude>
@@ -321,15 +306,6 @@
     </ClInclude>
     <ClInclude Include="TaskbarColorDlg.h">
       <Filter>源文件和头文件\对话框类\颜色设置对话框</Filter>
-    </ClInclude>
-    <ClInclude Include="HistoryTrafficListDlg.h">
-      <Filter>源文件和头文件\对话框类\HistoryTrafficDlg</Filter>
-    </ClInclude>
-    <ClInclude Include="HistoryTrafficCalendarDlg.h">
-      <Filter>源文件和头文件\对话框类\HistoryTrafficDlg</Filter>
-    </ClInclude>
-    <ClInclude Include="CalendarHelper.h">
-      <Filter>源文件和头文件\公共的类\CalendarHelper</Filter>
     </ClInclude>
     <ClInclude Include="AdapterCommon.h">
       <Filter>源文件和头文件\公共的类\AdapterCommon</Filter>
@@ -373,9 +349,6 @@
     <ClInclude Include="CAutoAdaptSettingsDlg.h">
       <Filter>源文件和头文件\对话框类\选项设置对话框\AutoAdaptSettingsDlg</Filter>
     </ClInclude>
-    <ClInclude Include="HistoryTrafficFile.h">
-      <Filter>源文件和头文件\公共的类\HistoryTrafficFile</Filter>
-    </ClInclude>
     <ClInclude Include="Test.h">
       <Filter>测试</Filter>
     </ClInclude>
@@ -384,9 +357,6 @@
     </ClInclude>
     <ClInclude Include="DisplayTextSettingDlg.h">
       <Filter>源文件和头文件\对话框类\选项设置对话框\DisplayTextSettingDlg</Filter>
-    </ClInclude>
-    <ClInclude Include="HistoryTrafficListCtrl.h">
-      <Filter>源文件和头文件\派生的控件类\HistoryTrafficListCtrl</Filter>
     </ClInclude>
     <ClInclude Include="ListCtrlEx.h">
       <Filter>源文件和头文件\派生的控件类\ListCtrlEx</Filter>
@@ -564,9 +534,6 @@
     <ClCompile Include="OptionsDlg.cpp">
       <Filter>源文件和头文件\对话框类\选项设置对话框</Filter>
     </ClCompile>
-    <ClCompile Include="HistoryTrafficDlg.cpp">
-      <Filter>源文件和头文件\对话框类\HistoryTrafficDlg</Filter>
-    </ClCompile>
     <ClCompile Include="NetworkInfoDlg.cpp">
       <Filter>源文件和头文件\对话框类\NetworkInfoDlg</Filter>
     </ClCompile>
@@ -596,15 +563,6 @@
     </ClCompile>
     <ClCompile Include="TaskbarColorDlg.cpp">
       <Filter>源文件和头文件\对话框类\颜色设置对话框</Filter>
-    </ClCompile>
-    <ClCompile Include="HistoryTrafficListDlg.cpp">
-      <Filter>源文件和头文件\对话框类\HistoryTrafficDlg</Filter>
-    </ClCompile>
-    <ClCompile Include="HistoryTrafficCalendarDlg.cpp">
-      <Filter>源文件和头文件\对话框类\HistoryTrafficDlg</Filter>
-    </ClCompile>
-    <ClCompile Include="CalendarHelper.cpp">
-      <Filter>源文件和头文件\公共的类\CalendarHelper</Filter>
     </ClCompile>
     <ClCompile Include="AdapterCommon.cpp">
       <Filter>源文件和头文件\公共的类\AdapterCommon</Filter>
@@ -648,9 +606,6 @@
     <ClCompile Include="CAutoAdaptSettingsDlg.cpp">
       <Filter>源文件和头文件\对话框类\选项设置对话框\AutoAdaptSettingsDlg</Filter>
     </ClCompile>
-    <ClCompile Include="HistoryTrafficFile.cpp">
-      <Filter>源文件和头文件\公共的类\HistoryTrafficFile</Filter>
-    </ClCompile>
     <ClCompile Include="Test.cpp">
       <Filter>测试</Filter>
     </ClCompile>
@@ -659,9 +614,6 @@
     </ClCompile>
     <ClCompile Include="DisplayTextSettingDlg.cpp">
       <Filter>源文件和头文件\对话框类\选项设置对话框\DisplayTextSettingDlg</Filter>
-    </ClCompile>
-    <ClCompile Include="HistoryTrafficListCtrl.cpp">
-      <Filter>源文件和头文件\派生的控件类\HistoryTrafficListCtrl</Filter>
     </ClCompile>
     <ClCompile Include="ListCtrlEx.cpp">
       <Filter>源文件和头文件\派生的控件类\ListCtrlEx</Filter>
@@ -873,9 +825,6 @@
       <Filter>资源文件\icons</Filter>
     </Image>
     <Image Include="res\menu_icon\setting.ico">
-      <Filter>资源文件\icons</Filter>
-    </Image>
-    <Image Include="res\menu_icon\statistics.ico">
       <Filter>资源文件\icons</Filter>
     </Image>
     <Image Include="res\menu_icon\task_manager.ico">

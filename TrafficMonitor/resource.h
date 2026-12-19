@@ -10,7 +10,6 @@
 #define IDD_TASK_BAR_DIALOG             135
 #define IDR_TASK_BAR_MENU               137
 #define IDB_BITMAP1                     140
-#define IDD_HISTORY_TRAFFIC_DIALOG      141
 #define IDB_BITMAP2                     145
 #define IDB_DONATE_BITMAP               145
 #define IDI_NOFITY_ICON                 146
@@ -18,15 +17,12 @@
 #define IDD_TASKBAR_SETTINGS_DIALOG     150
 #define IDR_INFO_MENU                   153
 #define IDR_MENU2                       154
-#define IDR_HISTORY_TRAFFIC_MENU        154
 #define IDD_GENERAL_SETTINGS_DIALOG     155
 #define IDB_ABOUT_BACKGROUND_HD         157
 #define IDI_NOFITY_ICON2                158
 #define IDI_NOFITY_ICON3                159
 #define IDB_NOTIFY_ICON_PREVIEW         162
 #define IDD_TASKBAR_COLOR_DIALOG        165
-#define IDD_HISTORY_TRAFFIC_LIST_DIALOG 168
-#define IDD_HISTORY_TRAFFIC_CALENDAR_DIALOG 170
 #define IDS_SEND_EMAIL_TO_TRANSLATOR    290
 #define IDR_TEXT2                       290
 #define IDR_TEXT                        290
@@ -43,7 +39,6 @@
 #define IDI_HELP                        312
 #define IDI_INFO                        313
 #define IDI_SETTINGS                    315
-#define IDI_STATISTICS                  316
 #define IDI_CLOSE                       317
 #define IDI_FAQ                         349
 #define IDI_CHANGELOG                   350
@@ -93,7 +88,6 @@
 #define IDC_LIST1                       1017
 #define IDC_INFO_LIST                   1017
 #define IDC_INFO_LIST1                  1017
-#define IDC_HISTORY_INFO_LIST           1017
 #define IDC_STATIC_LICENSE              1017
 #define IDC_DONATE_PIC                  1018
 #define IDC_STATIC_CHECK_UPDATE         1021
@@ -167,10 +161,8 @@
 #define IDC_STATIC_COPYRIGHT            1074
 #define IDC_LANGUAGE_COMBO              1075
 #define IDC_CPU_TEMP_LABLE_STATIC       1076
-#define IDC_YEAR_COMBO                  1077
 #define IDC_CPU_TEMP_VALUE_STATIC       1077
 #define IDC_GPU_TEMP_TIP_CHECK          1077
-#define IDC_MONTH_COMBO                 1078
 #define IDC_GPU_TEMP_LABLE_STATIC       1078
 #define IDC_PREVIOUS_BUTTON             1079
 #define IDC_GPU_TEMP_VALUE_STATIC       1079
@@ -214,8 +206,6 @@
 #define IDC_MENU_BUTTON                 1112
 #define IDC_AUTO_ADAPT_CHECK            1113
 #define IDC_MONITOR_SPAN_EDIT           1114
-#define IDC_VIEW_TYPE_COMBO             1115
-#define IDC_VIEW_SCALE_COMBO            1116
 #define IDC_HDD_TEMP_TIP_CHECK          1117
 #define IDC_AUTO_SET_BACK_COLOR_CHECK   1117
 #define IDC_RESTORE_DEFAULT_BUTTON      1118
@@ -358,7 +348,6 @@
 #define ID_SET_                         32823
 #define ID_SET_FONT2                    32824
 #define ID_32825                        32825
-#define ID_TRAFFIC_HISTORY              32826
 #define ID_32827                        32827
 #define ID_32828                        32828
 #define ID_OPTIONS                      32829
@@ -367,8 +356,6 @@
 #define ID_COPY_TEXT                    32833
 #define ID_32834                        32834
 #define ID_32835                        32835
-#define ID_USE_LINEAR_SCALE             32836
-#define ID_USE_LOG_SCALE                32837
 #define ID_32838                        32838
 #define ID_32840                        32840
 #define ID_32842                        32842
@@ -381,9 +368,6 @@
 #define ID_MODIFY_DEFAULT_STYLE1        32858
 #define ID_MODIFY_DEFAULT_STYLE_MAX     32867
 #define ID_LIGHT_MODE_STYLE             32868
-#define ID_FIRST_DAY_OF_WEEK_SUNDAY     32870
-#define ID_FIRST_DAY_OF_WEEK_MONDAY     32871
-#define ID_CALENDAR_JUMP_TO_TODAY       32872
 #define ID_FREQUENTY_ASKED_QUESTIONS    32873
 #define ID_CMD_TEST                     32874
 #define ID_SHOW_UP_SPEED                32875

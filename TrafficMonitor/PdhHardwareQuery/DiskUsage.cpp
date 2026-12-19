@@ -55,15 +55,20 @@ bool CPdhDiskUsage::GetDiskUsage(int diskIndex, double& usage)
     if (!m_isAvailable)
         return false;
 
-    std::vector<CounterValueItem> values;
+    auto& values = m_values;
     if (!QueryValues(values) || values.empty())
         return false;
 
-    if (diskIndex >= 0 && diskIndex < static_cast<int>(values.size()))
-    {
-        usage = CalculateUtilization(values[diskIndex].value);
-        return true;
+    if (diskIndex < 0 || diskIndex >= static_cast<int>(m_diskNames.size())) return false;
+    const CString target = m_diskNames[diskIndex];
+    for (const auto& v : values) {
+        if (v.name == target.GetString()) {
+            usage = CalculateUtilization(v.value);
+            return true;
+        }
     }
+    m_diskNames.clear();
+    for (const auto& v : values) m_diskNames.emplace_back(v.name.c_str());
     return false;
 
 }

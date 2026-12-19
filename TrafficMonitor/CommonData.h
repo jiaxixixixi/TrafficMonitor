@@ -3,41 +3,6 @@
 #include "stdafx.h"
 #include "TaskbarItemOrderHelper.h"
 
-struct Date
-{
-    int year{};
-    int month{};
-    int day{};
-
-    int week() const;       //该日期是一年的第几周
-
-    //比较两个HistoryTraffic对象的日期，如果a的时间大于b，则返回true
-    static bool DateGreater(const Date& a, const Date& b);
-
-    //判断两个HistoryTraffic对象的日期是否相等
-    static bool DateEqual(const Date& a, const Date& b);
-
-};
-
-//储存某一天的历史流量
-struct HistoryTraffic : public Date
-{
-    //当天使用的流量（以KB为单位）
-    unsigned __int64 up_kBytes{};
-    unsigned __int64 down_kBytes{};
-    bool mixed{ true };     //如果不区分上传和下载流量，则为true
-
-    unsigned __int64 kBytes() const;
-
-};
-
-//历史流量统计中用于指示不同范围内的流量的颜色
-#define TRAFFIC_COLOR_BLUE RGB(0, 183, 238)
-#define TRAFFIC_COLOR_GREEN RGB(128, 194, 105)
-#define TRAFFIC_COLOR_YELLOE RGB(255, 216, 58)
-#define TRAFFIC_COLOR_RED RGB(255, 95, 74)
-#define TRAFFIC_COLOR_DARK_RED RGB(166, 19, 0)
-
 //网速单位
 enum class SpeedUnit
 {
@@ -82,8 +47,7 @@ public:
 enum class DoubleClickAction
 {
     CONNECTION_INFO,    //连接详情
-    HISTORY_TRAFFIC,    //历史流量统计
-    SHOW_MORE_INFO,     //显示更多信息
+    SHOW_MORE_INFO = 2, // keep saved command numbers stable
     OPTIONS,            //选项设置
     TASK_MANAGER,       //任务管理器
     SEPCIFIC_APP,       //指定应用程序
@@ -144,16 +108,6 @@ struct FontInfo
     }
 };
 
-//历史流量统计列表视图中显示模式
-enum class HistoryTrafficViewType
-{
-    HV_DAY,         //日视图
-    HV_WEEK,        //周视图
-    HV_MONTH,          //月视图
-    HV_QUARTER,     //季视图
-    HV_YEAR            //年视图
-};
-
 struct StringSet
 {
 public:
@@ -199,9 +153,6 @@ struct MainConfigData
     bool m_notify_icon_auto_adapt{ false }; //通知区图标是否自动适应Win10深浅色模式
 
     //bool m_show_internet_ip{ false };     //是否在“连接详情”对话框中显示外网IP地址
-    bool m_use_log_scale{ false };          //“历史流量统计”对话框中绘制表示历史流量数值的矩形时是否使用对数比例
-    HistoryTrafficViewType m_view_type{};
-    bool m_sunday_first{ true };            //是否将周日作为一周的第一天
     StringSet plugin_disabled;      //已禁用的插件
 
 };

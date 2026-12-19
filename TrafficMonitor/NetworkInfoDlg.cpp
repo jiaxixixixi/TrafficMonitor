@@ -12,8 +12,8 @@
 
 IMPLEMENT_DYNAMIC(CNetworkInfoDlg, CBaseDialog)
 
-CNetworkInfoDlg::CNetworkInfoDlg(vector<NetWorkConection>& adapters, MIB_IFROW* pIfRow, int connection_selected, CWnd* pParent /*=NULL*/)
-    : CBaseDialog(IDD_NETWORK_INFO_DIALOG, pParent), m_connections(adapters), m_pIfRow(pIfRow), m_connection_selected(connection_selected)
+CNetworkInfoDlg::CNetworkInfoDlg(vector<NetWorkConection>& adapters, MIB_IFROW* pIfRow, DWORD count, int connection_selected, CWnd* pParent)
+    : CBaseDialog(IDD_NETWORK_INFO_DIALOG, pParent), m_connections(adapters), m_rows(pIfRow, pIfRow+count), m_connection_selected(connection_selected)
 {
     m_current_connection = connection_selected;
 }
@@ -143,8 +143,8 @@ MIB_IFROW& CNetworkInfoDlg::GetConnectIfTable(int connection_index)
     if (connection_index >= 0 && connection_index < static_cast<int>(m_connections.size()))
     {
         int index = m_connections[connection_index].index;
-        if (m_pIfRow != nullptr)
-            return m_pIfRow[index];
+        if (index >= 0 && static_cast<size_t>(index) < m_rows.size())
+            return m_rows[index];
     }
     return nouse;
 }
@@ -159,48 +159,14 @@ NetWorkConection CNetworkInfoDlg::GetConnection(int connection_index)
 
 UINT CNetworkInfoDlg::GetInternetIPThreadFunc(LPVOID lpParam)
 {
-    CCommon::SetThreadLanguage(theApp.m_general_data.language.language_id);		//设置线程语言
-    CNetworkInfoDlg* p_instance = (CNetworkInfoDlg*)lpParam;
-    wstring ip_address, ip_location;
-
-    //IPV4
-    CCommon::GetInternetIp2(ip_address, ip_location, false);			//获取外网IP地址，
-    if (!IsWindow(p_instance->GetSafeHwnd()))		//如果当前对话框已经销毁，则退出线程
-        return 0;
-    if (!ip_address.empty())
-    {
-        CString info;
-        if (ip_location.empty())
-            info = ip_address.c_str();
-        else
-            info.Format(_T("%s (%s)"), ip_address.c_str(), ip_location.c_str());
-        p_instance->m_info_list.SetItemText(14, 1, info);
+    std::unique_ptr<std::shared_ptr<Lookup>> owner(static_cast<std::shared_ptr<Lookup>*>(lpParam));
+    auto& result = **owner;
+    for (int n=0; n<2 && !result.cancel.load(); ++n) {
+        wstring ip,location;
+        CCommon::GetInternetIp2(ip,location,n!=0);
+        if (!ip.empty()) result.values[n] = location.empty() ? ip : ip + L" (" + location + L")";
     }
-    else
-    {
-        p_instance->m_info_list.SetItemText(14, 1, CCommon::LoadText(IDS_GET_FAILED));
-    }
-
-    //IPV6
-    wstring ipv6_address, ipv6_location;
-    CCommon::GetInternetIp2(ip_address, ip_location, true);			//获取外网IP地址，
-    if (!IsWindow(p_instance->GetSafeHwnd()))		//如果当前对话框已经销毁，则退出线程
-        return 0;
-    if (!ip_address.empty())
-    {
-        CString info;
-        if (ip_location.empty())
-            info = ip_address.c_str();
-        else
-            info.Format(_T("%s (%s)"), ip_address.c_str(), ip_location.c_str());
-        p_instance->m_info_list.SetItemText(15, 1, info);
-    }
-    else
-    {
-        p_instance->m_info_list.SetItemText(15, 1, CCommon::LoadText(IDS_GET_FAILED));
-    }
-
-    p_instance->m_ip_acquired = true;
+    result.ready.store(true);
     return 0;
 }
 
@@ -287,9 +253,6 @@ BOOL CNetworkInfoDlg::OnInitDialog()
     ShowInfo();
     GetProgramElapsedTime();
 
-    //CCommon::GetInternetIp();
-    //if (theApp.m_cfg_data.m_show_internet_ip)
- //       m_pGetIPThread = AfxBeginThread(GetInternetIPThreadFunc, this);		//启动获取外网IP的线程
 
     //SetWindowPos(&wndNoTopMost, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);		//取消置顶
     m_info_list.GetToolTips()->SetWindowPos(&wndTopMost, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
@@ -335,10 +298,7 @@ void CNetworkInfoDlg::OnNMRClickInfoList1(NMHDR* pNMHDR, LRESULT* pResult)
 
 void CNetworkInfoDlg::OnClose()
 {
-    // TODO: 在此添加消息处理程序代码和/或调用默认值
-    //对话框关闭时强制结束获取IP地址的线程
-    //if(theApp.m_cfg_data.m_show_internet_ip)
- //       TerminateThread(m_pGetIPThread->m_hThread, 0);
+    if (m_lookup) m_lookup->cancel.store(true);
     CBaseDialog::OnClose();
 }
 
@@ -393,6 +353,15 @@ void CNetworkInfoDlg::OnTimer(UINT_PTR nIDEvent)
     if (nIDEvent == CONNECTION_DETAIL_TIMER)
     {
         GetProgramElapsedTime();
+        if (m_lookup && m_lookup->ready.load()) {
+            for (int n=0; n<2; ++n) {
+                const auto& value = m_lookup->values[n];
+                if (value.empty()) m_info_list.SetItemText(14+n,1,CCommon::LoadText(IDS_GET_FAILED));
+                else m_info_list.SetItemText(14+n,1,value.c_str());
+            }
+            m_ip_acquired = !m_lookup->values[0].empty() || !m_lookup->values[1].empty();
+            m_lookup.reset();
+        }
     }
 
     CBaseDialog::OnTimer(nIDEvent);
@@ -419,11 +388,16 @@ void CNetworkInfoDlg::OnNMDblclkInfoList1(NMHDR* pNMHDR, LRESULT* pResult)
 {
     LPNMITEMACTIVATE pNMItemActivate = reinterpret_cast<LPNMITEMACTIVATE>(pNMHDR);
     // TODO: 在此添加控件通知处理程序代码
-    if (/*!theApp.m_cfg_data.m_show_internet_ip && */!m_ip_acquired && (pNMItemActivate->iItem == 14 || pNMItemActivate->iItem == 15))		//双击了IP地址一行时
+    if (!m_lookup && !m_ip_acquired && (pNMItemActivate->iItem == 14 || pNMItemActivate->iItem == 15))
     {
         m_info_list.SetItemText(14, 1, CCommon::LoadText(IDS_ACQUIRING, _T("...")));
         m_info_list.SetItemText(15, 1, CCommon::LoadText(IDS_ACQUIRING, _T("...")));
-        m_pGetIPThread = AfxBeginThread(GetInternetIPThreadFunc, this);
+        m_lookup = std::make_shared<Lookup>();
+        auto* owner = new std::shared_ptr<Lookup>(m_lookup);
+        if (!AfxBeginThread(GetInternetIPThreadFunc, owner)) {
+            delete owner;
+            m_lookup->ready.store(true);
+        }
     }
     *pResult = 0;
 }

@@ -187,6 +187,9 @@ void CTrafficMonitorApp::LoadConfig()
     m_taskbar_data.digits_number = ini.GetInt(_T("task_bar"), _T("digits_number"), 4);
     m_taskbar_data.memory_display = static_cast<MemoryDisplay>(ini.GetInt(L"task_bar", L"memory_display", static_cast<int>(MemoryDisplay::USAGE_PERCENTAGE)));
     m_taskbar_data.double_click_action = static_cast<DoubleClickAction>(ini.GetInt(_T("task_bar"), _T("double_click_action"), 0));
+    if (static_cast<int>(m_taskbar_data.double_click_action) == 1 ||
+        static_cast<int>(m_taskbar_data.double_click_action) == 6)
+        m_taskbar_data.double_click_action = DoubleClickAction::NONE;
     m_taskbar_data.double_click_exe = ini.GetString(L"task_bar", L"double_click_exe", (theApp.m_system_dir + L"\\Taskmgr.exe").c_str());
     m_taskbar_data.cm_graph_type = ini.GetBool(_T("task_bar"), _T("cm_graph_type"), true);
     m_taskbar_data.show_graph_dashed_box = ini.GetBool(L"task_bar", L"show_graph_dashed_box", false);
@@ -232,9 +235,6 @@ void CTrafficMonitorApp::LoadConfig()
 
     //其他设置
     //m_cfg_data.m_show_internet_ip = ini.GetBool(L"connection_details", L"show_internet_ip", false);
-    m_cfg_data.m_use_log_scale = ini.GetBool(_T("histroy_traffic"), _T("use_log_scale"), true);
-    m_cfg_data.m_sunday_first = ini.GetBool(_T("histroy_traffic"), _T("sunday_first"), true);
-    m_cfg_data.m_view_type = static_cast<HistoryTrafficViewType>(ini.GetInt(_T("histroy_traffic"), _T("view_type"), static_cast<int>(HistoryTrafficViewType::HV_DAY)));
 
     m_notify_interval = ini.GetInt(_T("other"), _T("notify_interval"), 60);
     m_exit_when_start_by_restart_manager = ini.GetBool(_T("other"), _T("exit_when_start_by_restart_manager"), true);
@@ -347,9 +347,6 @@ void CTrafficMonitorApp::SaveConfig()
 
     //其他设置
     //ini.WriteBool(L"connection_details", L"show_internet_ip", m_cfg_data.m_show_internet_ip);
-    ini.WriteBool(L"histroy_traffic", L"use_log_scale", m_cfg_data.m_use_log_scale);
-    ini.WriteBool(L"histroy_traffic", L"sunday_first", m_cfg_data.m_sunday_first);
-    ini.WriteInt(L"histroy_traffic", L"view_type", static_cast<int>(m_cfg_data.m_view_type));
 
     ini.WriteBool(_T("other"), _T("no_multistart_warning"), m_no_multistart_warning);
     ini.WriteBool(_T("other"), _T("exit_when_start_by_restart_manager"), m_exit_when_start_by_restart_manager);
@@ -690,7 +687,6 @@ void CTrafficMonitorApp::InitMenuResourse()
     {
         CMenuIcon::AddIconToMenuItem(menu.GetSubMenu(0)->GetSafeHmenu(), 0, TRUE, GetMenuIcon(IDI_CONNECTION));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_NETWORK_INFO, FALSE, GetMenuIcon(IDI_INFO));
-        CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_TRAFFIC_HISTORY, FALSE, GetMenuIcon(IDI_STATISTICS));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_DISPLAY_SETTINGS, FALSE, GetMenuIcon(IDI_ITEM));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_SHOW_TASK_BAR_WND, FALSE, GetMenuIcon(IDI_CLOSE));
         CMenuIcon::AddIconToMenuItem(menu.GetSafeHmenu(), ID_OPEN_TASK_MANAGER, FALSE, GetMenuIcon(IDI_TASK_MANAGER));
@@ -801,17 +797,14 @@ BOOL CTrafficMonitorApp::InitInstance()
         if (!CCommon::FileExist(target.c_str()))
             ::CopyFileW((defaults + relative).c_str(), target.c_str(), TRUE);
     }
-    m_history_traffic_path = m_config_dir + L"history_traffic.dat";
     m_log_path = m_config_dir + L"error.log";
 
     //#ifndef _DEBUG
     //  //原来的、程序所在目录下的配置文件的路径
     //  wstring config_path_old = m_module_dir + L"config.ini";
-    //  wstring history_traffic_path_old = m_module_dir + L"history_traffic.dat";
     //  wstring log_path_old = m_module_dir + L"error.log";
     //  //如果程序所在目录下含有配置文件，则将其移动到AppData对应的目录下面
     //  CCommon::MoveAFile(config_path_old.c_str(), m_config_path.c_str());
-    //  CCommon::MoveAFile(history_traffic_path_old.c_str(), m_history_traffic_path.c_str());
     //  CCommon::MoveAFile(log_path_old.c_str(), m_log_path.c_str());
     //#endif // !_DEBUG
 
@@ -956,6 +949,12 @@ BOOL CTrafficMonitorApp::InitInstance()
         controller.RunModalLoop(MLF_NOIDLEMSG);
         if (controller.GetSafeHwnd() != nullptr)
             controller.DestroyWindow();
+    }
+    controller.ExitMonitorThread();
+    for (const auto& loaded : m_plugins.GetPlugins()) {
+        if (!loaded.plugin || !loaded.plugin_module) continue;
+        using StopFn = void (__cdecl*)();
+        if (auto stop = reinterpret_cast<StopFn>(::GetProcAddress(loaded.plugin_module, "TMStopPlugin"))) stop();
     }
     m_pMainWnd = nullptr;
 

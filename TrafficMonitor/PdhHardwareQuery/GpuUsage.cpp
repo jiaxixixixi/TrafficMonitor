@@ -1,5 +1,6 @@
 ﻿#include "stdafx.h"
 #include "GpuUsage.h"
+#include <string_view>
 
 ///////////////////////////////////////////////////////////////////////////////////////////
 // CPdhGPUUsage 实现
@@ -17,20 +18,19 @@ bool CPdhGPUUsage::GetGpuUsage(double& usage)
 {
     if (isInitialized)
     {
-        std::vector<CounterValueItem> valueItems;
+        auto& valueItems = m_values;
         if (QueryValues(valueItems))
         {
             if (!valueItems.empty())
             {
                 //获取所有类型的利用率
-                std::map<std::wstring, double> gpu_usage_map;
-                for (const auto& item : valueItems)
-                {
-                    std::wstring item_name = item.name;
-                    size_t index = item.name.rfind(L'_');
-                    if (index != std::wstring::npos)
-                        item_name = item.name.substr(index + 1);
-                    gpu_usage_map[item_name] += item.value;
+                // Drop only the process prefix. Preserve adapter, physical GPU and engine number.
+                std::map<std::wstring_view, double> gpu_usage_map;
+                for (const auto& item : valueItems) {
+                    std::wstring_view key(item.name);
+                    auto pos = key.find(L"luid_");
+                    if (pos != std::wstring_view::npos) key.remove_prefix(pos);
+                    gpu_usage_map[key] += item.value;
                 }
                 //查找所有类型中最大的值作为总利用率（同Windows任务管理器的处理）
                 double max_value = 0;

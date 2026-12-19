@@ -34,7 +34,8 @@ void CAdapterCommon::GetAdapterInfo(vector<NetWorkConection>& adapters)
 		while (pIpAdapterInfo)
 		{
 			NetWorkConection connection;
-			connection.description = pIpAdapterInfo->Description;
+            connection.interfaceIndex = pIpAdapterInfo->Index;
+            connection.description = pIpAdapterInfo->Description;
 			connection.ip_address = CCommon::StrToUnicode(pIpAdapterInfo->IpAddressList.IpAddress.String);
 			connection.subnet_mask = CCommon::StrToUnicode(pIpAdapterInfo->IpAddressList.IpMask.String);
 			connection.default_gateway = CCommon::StrToUnicode(pIpAdapterInfo->GatewayList.IpAddress.String);
@@ -64,7 +65,7 @@ void CAdapterCommon::RefreshIpAddress(vector<NetWorkConection>& adapters)
 	{
 		for (auto& adapter : adapters)
 		{
-			if (adapter_tmp.description == adapter.description)
+            if (adapter_tmp.interfaceIndex == adapter.interfaceIndex)
 			{
 				adapter.ip_address = adapter_tmp.ip_address;
 				adapter.subnet_mask = adapter_tmp.subnet_mask;
@@ -76,23 +77,18 @@ void CAdapterCommon::RefreshIpAddress(vector<NetWorkConection>& adapters)
 
 void CAdapterCommon::GetIfTableInfo(vector<NetWorkConection>& adapters, MIB_IFTABLE* pIfTable)
 {
-	//依次在IfTable里查找每个连接
-	for (size_t i{}; i < adapters.size(); i++)
-	{
-		if (adapters[i].description.empty())
-			continue;
-		int index;
-		index = FindConnectionInIfTable(adapters[i].description, pIfTable);
-		if (index == -1)		//如果使用精确匹配的方式没有找到，则采用模糊匹配的方式再查找一次
-			index = FindConnectionInIfTableFuzzy(adapters[i].description, pIfTable);
-		//if (index != -1)
-		//{
-		adapters[i].index = index;
-		adapters[i].in_bytes = pIfTable->table[index].dwInOctets;
-		adapters[i].out_bytes = pIfTable->table[index].dwOutOctets;
-		adapters[i].description_2 = (const char*)pIfTable->table[index].bDescr;
-		//}
-	}
+    adapters.erase(std::remove_if(adapters.begin(),adapters.end(),[pIfTable](NetWorkConection& a){
+        for (DWORD i=0; pIfTable && i<pIfTable->dwNumEntries; ++i) {
+            const auto& row = pIfTable->table[i];
+            if (row.dwIndex != a.interfaceIndex) continue;
+            a.index = static_cast<int>(i);
+            a.in_bytes = row.dwInOctets;
+            a.out_bytes = row.dwOutOctets;
+            a.description_2 = reinterpret_cast<const char*>(row.bDescr);
+            return false;
+        }
+        return true;
+    }),adapters.end());
 }
 
 void CAdapterCommon::GetAllIfTableInfo(vector<NetWorkConection>& adapters, MIB_IFTABLE * pIfTable)
@@ -104,12 +100,13 @@ void CAdapterCommon::GetAllIfTableInfo(vector<NetWorkConection>& adapters, MIB_I
 	{
 		NetWorkConection connection;
 		connection.description = connection.description_2 = (const char*)pIfTable->table[i].bDescr;
-		connection.index = i;
+        connection.index = static_cast<int>(i);
+        connection.interfaceIndex = pIfTable->table[i].dwIndex;
 		connection.in_bytes = pIfTable->table[i].dwInOctets;
 		connection.out_bytes = pIfTable->table[i].dwOutOctets;
 		for (size_t j{}; j < adapters_tmp.size(); j++)
 		{
-			if (connection.description.find(adapters_tmp[j].description) != string::npos)
+            if (connection.interfaceIndex == adapters_tmp[j].interfaceIndex)
 			{
 				connection.ip_address = adapters_tmp[j].ip_address;
 				connection.subnet_mask = adapters_tmp[j].subnet_mask;
@@ -121,43 +118,3 @@ void CAdapterCommon::GetAllIfTableInfo(vector<NetWorkConection>& adapters, MIB_I
 	}
 }
 
-int CAdapterCommon::FindConnectionInIfTable(string connection, MIB_IFTABLE* pIfTable)
-{
-	for (size_t i{}; i < pIfTable->dwNumEntries; i++)
-	{
-		string descr = (const char*)pIfTable->table[i].bDescr;
-		if (descr == connection)
-			return i;
-	}
-	return -1;
-}
-
-int CAdapterCommon::FindConnectionInIfTableFuzzy(string connection, MIB_IFTABLE* pIfTable)
-{
-	for (size_t i{}; i < pIfTable->dwNumEntries; i++)
-	{
-		string descr = (const char*)pIfTable->table[i].bDescr;
-		size_t index;
-		//在较长的字符串里查找较短的字符串
-		if (descr.size() >= connection.size())
-			index = descr.find(connection);
-		else
-			index = connection.find(descr);
-		if (index != wstring::npos)
-			return i;
-	}
-	//如果还是没有找到，则使用字符串匹配算法查找
-	double max_degree{};
-	int best_index{};
-	for (size_t i{}; i < pIfTable->dwNumEntries; i++)
-	{
-		string descr = (const char*)pIfTable->table[i].bDescr;
-		double degree = CCommon::StringSimilarDegree_LD(descr, connection);
-		if (degree > max_degree)
-		{
-			max_degree = degree;
-			best_index = i;
-		}
-	}
-	return best_index;
-}

@@ -10,7 +10,7 @@
 #include "StaticEx.h"
 #include "Common.h"
 #include "TaskBarDlg.h"
-#include "HistoryTrafficDlg.h"
+#include <mutex>
 #include "OptionsDlg.h"
 #include "DrawCommon.h"
 #include "IniHelper.h"
@@ -21,7 +21,6 @@
 #include "PdhHardwareQuery/CpuFreq.h"
 #include "PdhHardwareQuery/GpuUsage.h"
 #include "PdhHardwareQuery/DiskUsage.h"
-#include "HistoryTrafficFile.h"
 
 // Hidden controller for acquisition, taskbar integration, and application messages.
 class CTrafficMonitorDlg : public CDialog
@@ -53,12 +52,16 @@ protected:
 
     vector<NetWorkConection> m_connections; //保存获取到的要显示到“选择网卡”菜单项中的所有网络连接
     MIB_IFTABLE* m_pIfTable{};
-    DWORD m_dwSize{};	//m_pIfTable的大小
     int m_connection_selected{ 0 }; //要显示流量的连接的序号
-    unsigned __int64 m_in_bytes{};        //当前已接收的字节数
-    unsigned __int64 m_out_bytes{};   //当前已发送的字节数
-    unsigned __int64 m_last_in_bytes{}; //上次已接收的字节数
-    unsigned __int64 m_last_out_bytes{};    //上次已发送的字节数
+    struct NetCounters { ULONGLONG id, incoming, outgoing; };
+    std::mutex m_network_lock;
+    vector<DWORD> m_selected_interfaces;
+    vector<DWORD> m_known_interfaces;
+    vector<NetCounters> m_last_network;
+    ULONGLONG m_network_tick{}, m_last_active{}, m_last_topology_check{};
+    DWORD m_usage_date{};
+    bool m_auto_network{};
+    void PublishSelection();
 
     CCPUUsage m_cpu_usage_helper;
     CPdhCpuFreq m_cpu_freq_helper;
@@ -74,8 +77,6 @@ protected:
     unsigned int m_taskbar_timer_cnt{0}; //适用于TaskBarDlg的定时器触发次数（自程序启动以来的秒数）
     bool m_taskbar_sample_pending{true};  // UI thread only
     unsigned int m_taskbar_idle_ticks{};
-    unsigned int m_monitor_time_cnt{};
-    int m_zero_speed_cnt{}; //如果检测不到网速，该变量就会自加
     int m_insert_to_taskbar_cnt{};  //用来统计尝试嵌入任务栏的次数
     int m_cannot_insert_to_task_bar_warning{ true };   //指示是否会在无法嵌入任务栏时弹出提示框
 
@@ -83,10 +84,8 @@ protected:
 
 
     SYSTEMTIME m_start_time;    //程序启动时的时间
-    CHistoryTrafficFile m_history_traffic{ theApp.m_history_traffic_path }; //储存历史流量
 
 
-    bool m_connection_change_flag{ false };     //如果执行过IniConnection()函数，该flag会置为true
 
     HDC m_desktop_dc;
 
@@ -127,10 +126,6 @@ public:
 protected:
     void UpdateNotifyIconTip();     //更新通知区图标的鼠标提示
 
-    void SaveHistoryTraffic();        // 增量保存，只更新第一行和今天的记录
-    void SaveHistoryTrafficFull();    // 完整保存，用于程序退出时确保所有数据都保存
-    void LoadHistoryTraffic();
-    void BackupHistoryTrafficFile();
 
     void _OnOptions(int tab, CWnd* pParent);   //打开“选项”对话框的处理，tab：打开时切换的标签
 
@@ -157,7 +152,6 @@ public:
     afx_msg void OnAppAbout();
     afx_msg void OnShowCpuMemory2();
     afx_msg LRESULT OnTaskBarCreated(WPARAM wParam, LPARAM lParam);
-    afx_msg void OnTrafficHistory();
     afx_msg void OnOptions();
     afx_msg void OnCheckUpdate();
 protected:

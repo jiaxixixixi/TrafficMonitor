@@ -118,7 +118,7 @@ protected:
         }
     };
 
-    // One entry per built-in metric. Plugin sizes remain dynamic.
+    // Plugin samples are checked for changes before reusing their measurements.
     struct TextMeasurement
     {
         std::wstring label;
@@ -146,7 +146,6 @@ protected:
     CommonDisplayItem m_clicked_item;           //鼠标点击的任务栏项目
 
     std::map<CommonDisplayItem, std::list<int>> m_map_history_data;  //保存各项数据历史数据的链表，链表保存按照时间顺序，越靠近头部数据越新
-    std::map<CommonDisplayItem, int> m_history_data_count;            //统计添加到历史数据链表的次数
 
     bool m_connot_insert_to_task_bar{ false };	//如果窗口无法嵌入任务栏，则为true
     bool m_taskbar_on_top_or_bottom{ true };		//如果任务栏在屏幕顶部或底部，则为ture
@@ -201,6 +200,8 @@ public:
     static void DisableRenderFeatureIfNecessary(CSupportedRenderEnums& ref_supported_render_enums);
     void SetTextFont();
     void ApplySettings();
+    void MarkGraphSample() { m_graph_sample_due = true; }
+    bool m_graph_sample_due{true};
     void CalculateWindowSize();		//计算窗口每部分的大小，及各个部分的宽度。窗口大小保存到m_window_width和m_window_height中，各部分宽度保存到m_item_widths中，各部分的矩形区域保存到m_item_rects中
 
     void SetToolTipsTopMost();			//设置鼠标提示置顶

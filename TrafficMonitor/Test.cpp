@@ -46,15 +46,6 @@ static void TestPlugin()
     }
 }
 
-static void TestDate()
-{
-    Date d;
-    d.year = 2021;
-    d.month = 1;
-    d.day = 4;
-    int week = d.week();
-    int a = 0;
-}
 
 
 static void TestPluginVersion()
@@ -83,7 +74,6 @@ void CTest::Test()
     //TestHttpQequest();
     //TestGetLicense();
     //TestCrash();
-    //TestDate();
     TestPluginVersion();
 }
 

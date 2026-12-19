@@ -1,10 +1,12 @@
 #pragma once
 #include "Common.h"
+#include <iphlpapi.h>
 
 //保存一个网络连接信息
 struct NetWorkConection
 {
-	int index{};			//该连接在MIB_IFTABLE中的索引
+	DWORD interfaceIndex{};
+    int index{};			//该连接在MIB_IFTABLE中的索引
 	string description;		//网络描述（获取自GetAdapterInfo）
 	string description_2;	//网络描述（获取自GetIfTable）
 	unsigned int in_bytes;	//初始时已接收字节数
@@ -31,11 +33,4 @@ public:
 
 	//直接将MIB_IFTABLE中的所有连接添加到adapters容器中
 	static void GetAllIfTableInfo(vector<NetWorkConection>& adapters, MIB_IFTABLE* pIfTable);
-private:
-	//根据一个网络连接描述判断是否在IfTable列表里，返回索引，找不到则返回-1
-	static int FindConnectionInIfTable(string connection, MIB_IFTABLE* pIfTable);
-
-	//根据一个网络连接描述判断是否在IfTable接列表里，返回索引，找不到则返回-1。只需要部分匹配
-	static int FindConnectionInIfTableFuzzy(string connection, MIB_IFTABLE* pIfTable);
 };
-

@@ -370,13 +370,18 @@ BOOL CTaskBarSettingsDlg::OnInitDialog()
     }
 
     m_double_click_combo.AddString(CCommon::LoadText(IDS_OPEN_CONNECTION_DETIAL));
-    m_double_click_combo.AddString(CCommon::LoadText(IDS_OPEN_HISTORICAL_TRAFFIC));
     m_double_click_combo.AddString(CCommon::LoadText(IDS_SHOW_HIDE_CPU_MEMORY));
     m_double_click_combo.AddString(CCommon::LoadText(IDS_OPEN_OPTION_SETTINGS));
     m_double_click_combo.AddString(CCommon::LoadText(IDS_OPEN_TASK_MANAGER));
     m_double_click_combo.AddString(CCommon::LoadText(IDS_SPECIFIC_APP));
     m_double_click_combo.AddString(CCommon::LoadText(IDS_NONE));
-    m_double_click_combo.SetCurSel(static_cast<int>(m_data.double_click_action));
+    const DoubleClickAction actions[] = {DoubleClickAction::CONNECTION_INFO, DoubleClickAction::SHOW_MORE_INFO,
+        DoubleClickAction::OPTIONS, DoubleClickAction::TASK_MANAGER, DoubleClickAction::SEPCIFIC_APP, DoubleClickAction::NONE};
+    m_double_click_combo.SetCurSel(5);
+    for (int i = 0; i < _countof(actions); ++i) {
+        m_double_click_combo.SetItemData(i, static_cast<DWORD_PTR>(actions[i]));
+        if (actions[i] == m_data.double_click_action) m_double_click_combo.SetCurSel(i);
+    }
 
     m_digit_number_combo.AddString(_T("3"));
     m_digit_number_combo.AddString(_T("4"));
@@ -725,7 +730,9 @@ void CTaskBarSettingsDlg::OnBnClickedSpecifyEachItemColorCheck()
 void CTaskBarSettingsDlg::OnCbnSelchangeDoubleClickCombo()
 {
     // TODO: 在此添加控件通知处理程序代码
-    m_data.double_click_action = static_cast<DoubleClickAction>(m_double_click_combo.GetCurSel());
+    int selected = m_double_click_combo.GetCurSel();
+    if (selected != CB_ERR)
+        m_data.double_click_action = static_cast<DoubleClickAction>(m_double_click_combo.GetItemData(selected));
     EnableControl();
 }
 
