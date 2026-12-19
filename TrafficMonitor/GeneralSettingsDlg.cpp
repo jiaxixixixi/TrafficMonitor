@@ -256,10 +256,8 @@ BOOL CGeneralSettingsDlg::OnInitDialog()
     }
     CheckDlgButton(IDC_SHOW_NOTIFY_ICON_CHECK, m_data.show_notify_icon);
 
-    if (m_data.update_source == 0)
-        CheckDlgButton(IDC_GITHUB_RADIO, TRUE);
-    else
-        CheckDlgButton(IDC_GITEE_RADIO, TRUE);
+    CheckDlgButton(IDC_GITHUB_RADIO, TRUE);
+    GetDlgItem(IDC_GITEE_RADIO)->EnableWindow(FALSE);
 
     //检查开始菜单的“启动”目录下有没有程序的快捷方式，如果有则设置开机自启动，然后删除快捷方式
     wstring start_up_path = CCommon::GetStartUpPath();
@@ -368,13 +366,12 @@ BOOL CGeneralSettingsDlg::OnInitDialog()
     m_monitor_time_span_ori = m_data.monitor_time_span;
     m_update_source_ori = m_data.update_source;
 
-    if (CTrafficMonitorDlg::Instance()->IsGetDiskUsageByPdh())
+    const auto disk_names = CTrafficMonitorDlg::Instance()->GetPdhDiskUsageHelper().GetDiskNames();
+    if (!disk_names.empty())
     {
-        const auto& disk_names = CTrafficMonitorDlg::Instance()->GetPdhDiskUsageHelper().GetDiskNames();
-        for (const auto& hdd_name : disk_names)
-            m_hard_disk_combo.AddString(hdd_name);
-        int cur_index = m_hard_disk_combo.FindString(-1, m_data.hard_disk_name.c_str());
-        m_hard_disk_combo.SetCurSel(cur_index);
+        for (const auto& name : disk_names) m_hard_disk_combo.AddString(name);
+        const auto preferred = m_data.hard_disk_name.empty() ? L"_Total" : m_data.hard_disk_name.c_str();
+        m_hard_disk_combo.SetCurSel(m_hard_disk_combo.FindStringExact(-1, preferred));
     }
 #ifndef WITHOUT_TEMPERATURE
     //初始化硬件监控Check box
@@ -387,7 +384,7 @@ BOOL CGeneralSettingsDlg::OnInitDialog()
     {
         CSingleLock sync(&theApp.m_minitor_lib_critical, TRUE);
         //初始化选择硬盘下拉列表
-        if (!CTrafficMonitorDlg::Instance()->IsGetDiskUsageByPdh())
+        if (disk_names.empty())
         {
             for (const auto& hdd_item : theApp.m_pMonitor->AllHDDTemperature())
                 m_hard_disk_combo.AddString(hdd_item.first.c_str());

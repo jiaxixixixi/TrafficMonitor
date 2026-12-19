@@ -116,6 +116,7 @@ void CPluginManager::LoadPlugins()
             if (item == nullptr)
                 break;
             plugin_info.plugin_items.push_back(item);
+            m_item_indices.emplace(item, static_cast<int>(m_plugins.size()));
             m_plugins.push_back(item);
             m_plguin_item_map[item] = plugin_info.plugin;
             index++;
@@ -164,12 +165,8 @@ IPluginItem* CPluginManager::GetItemByIndex(int index)
 
 int CPluginManager::GetItemIndex(IPluginItem* item) const
 {
-    for (auto iter = m_plugins.begin(); iter != m_plugins.end(); ++iter)
-    {
-        if (*iter == item)
-            return iter - m_plugins.begin();
-    }
-    return -1;
+    const auto found = m_item_indices.find(item);
+    return found == m_item_indices.end() ? -1 : found->second;
 }
 
 ITMPlugin* CPluginManager::GetPluginByItem(IPluginItem* pItem)

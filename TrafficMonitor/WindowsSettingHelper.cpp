@@ -10,25 +10,12 @@ bool CWindowsSettingHelper::IsWindows10LightTheme()
 
 void CWindowsSettingHelper::CheckWindows10LightTheme()
 {
-    if (theApp.m_win_version.IsWindows10OrLater())
-    {
-        HKEY hKey;
-        DWORD dwThemeData(0);
-        LONG lRes = RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", 0, KEY_READ, &hKey);
-        if (lRes == ERROR_SUCCESS) {
-            GetDWORDRegKeyData(hKey, L"SystemUsesLightTheme", dwThemeData);
-            m_light_theme = (dwThemeData != 0);
-        }
-        else
-        {
-            m_light_theme = false;
-        }
-        RegCloseKey(hKey);
-    }
-    else
-    {
+    DWORD value{};
+    if (!theApp.m_win_version.IsWindows10OrLater())
         m_light_theme = false;
-    }
+    else if (GetDWORDRegKeyData(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"SystemUsesLightTheme", value))
+        m_light_theme = value != 0;
 }
 
 bool CWindowsSettingHelper::IsDotNetFramework4Point5Installed()

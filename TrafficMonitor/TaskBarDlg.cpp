@@ -710,12 +710,12 @@ CString CTaskBarDlg::GetMouseTipsInfo()
             CCommon::DataSizeToString(theApp.m_in_speed, theApp.m_taskbar_data));
         tip_info += temp;
     }
-    if (!IsItemShow(TDI_CPU))
+    if (!IsItemShow(TDI_CPU) && theApp.m_cpu_usage >= 0)
     {
         temp.Format(_T("\r\n%s: %d %%"), CCommon::LoadText(IDS_CPU_USAGE), theApp.m_cpu_usage);
         tip_info += temp;
     }
-    if (!IsItemShow(TDI_MEMORY))
+    if (!IsItemShow(TDI_MEMORY) && theApp.m_memory_usage >= 0)
     {
         temp.Format(_T("\r\n%s: %s/%s (%d %%)"), CCommon::LoadText(IDS_MEMORY_USAGE),
             CCommon::KBytesToString(theApp.m_used_memory),
@@ -800,11 +800,41 @@ void CTaskBarDlg::ApplySettings()
     CalculateWindowSize();
 }
 
+bool CTaskBarDlg::LayoutChanged()
+{
+    if (m_item_widths.empty()) return true;
+    std::unique_ptr<CClientDC> dc;
+    CFont* previous = nullptr;
+    bool changed = false;
+    for (const auto& item : m_item_widths) {
+        auto* plugin = item.IsPlugin() ? item.PluginItem() : nullptr;
+        if (plugin && plugin->IsCustomDraw()) {
+            if (!dc) {
+                dc = std::make_unique<CClientDC>(this);
+                previous = dc->SelectObject(&m_font);
+            }
+            const auto width = m_custom_widths.find(plugin);
+            changed = width == m_custom_widths.end() || width->second != theApp.m_plugins.GetItemWidth(plugin, dc.get());
+        } else {
+            const auto found = m_text_measurements.find(item);
+            const auto& labels = theApp.m_taskbar_data.disp_str;
+            changed = found == m_text_measurements.end() ||
+                found->second.label != (plugin ? labels.GetConst(plugin) : labels.GetConst(item)) ||
+                found->second.sample != (plugin ? CString(plugin->GetItemValueSampleText()) : item.GetItemValueSampleText());
+        }
+        if (changed) break;
+    }
+    if (previous) dc->SelectObject(previous);
+    return changed;
+}
 void CTaskBarDlg::CalculateWindowSize()
 {
     bool horizontal_arrange = theApp.m_taskbar_data.horizontal_arrange && m_taskbar_on_top_or_bottom;
-    if (theApp.m_taskbar_data.display_item.IsEmpty() && theApp.m_taskbar_data.plugin_display_item.data().empty())
-        theApp.m_taskbar_data.display_item.Add(TDI_UP);        //至少显示一项
+    auto item_order = theApp.m_taskbar_data.item_order.GetAllDisplayItemsWithOrder();
+    item_order.erase(std::remove_if(item_order.begin(), item_order.end(),
+        [](const CommonDisplayItem& item) { return !theApp.IsTaksbarItemDisplayed(item); }), item_order.end());
+    if (item_order.empty()) item_order.emplace_back(TDI_UP);
+    m_custom_widths.clear();
 
     //显示项目的宽度
     std::map<CommonDisplayItem, ItemWidth> item_widths;
@@ -823,7 +853,7 @@ void CTaskBarDlg::CalculateWindowSize()
         dc.SelectObject(&m_font);
         //计算标签和数值的宽度
         //const auto& item_map = theApp.m_taskbar_data.disp_str.GetAllItems();
-        for (auto iter = theApp.m_plugins.AllDisplayItemsWithPlugins().begin(); iter != theApp.m_plugins.AllDisplayItemsWithPlugins().end(); ++iter)
+    for (auto iter = item_order.begin(); iter != item_order.end(); ++iter)
         {
             if (iter->IsPlugin())
             {
@@ -832,7 +862,7 @@ void CTaskBarDlg::CalculateWindowSize()
                 {
                     auto& width = item_widths[*iter];
                     if (plugin->IsCustomDraw())
-                        width.value_width = theApp.m_plugins.GetItemWidth(plugin, &dc);
+                    m_custom_widths[plugin] = width.value_width = theApp.m_plugins.GetItemWidth(plugin, &dc);
                     else {
                         auto& cached = m_text_measurements[*iter];
                         const auto& label = theApp.m_taskbar_data.disp_str.GetConst(plugin);
@@ -847,7 +877,7 @@ void CTaskBarDlg::CalculateWindowSize()
                     }
                 }
             }
-            else if (theApp.IsTaksbarItemDisplayed(*iter))
+            else
             {
                 auto& measured = m_text_measurements[*iter];
                 const auto& label = theApp.m_taskbar_data.disp_str.GetConst(*iter);
@@ -866,15 +896,11 @@ void CTaskBarDlg::CalculateWindowSize()
 
     m_item_rects.clear();
     m_item_widths.clear();
-    auto item_order{ theApp.m_taskbar_data.item_order.GetAllDisplayItemsWithOrder() };
     for (const auto& item : item_order)
     {
-        if (theApp.IsTaksbarItemDisplayed(item))
-        {
-            ItemWidthInfo width_info = item;
-            width_info.item_width = item_widths[item];
-            m_item_widths.push_back(width_info);
-        }
+        ItemWidthInfo width_info = item;
+        width_info.item_width = item_widths[item];
+        m_item_widths.push_back(width_info);
     }
 
     int item_count = static_cast<int>(m_item_widths.size());
@@ -1441,7 +1467,10 @@ void CTaskBarDlg::OnTimer(UINT_PTR nIDEvent)
             DismissTooltips();
         
         //每秒钟重新计算窗口的宽度
-        CalculateWindowSize();
+        if (LayoutChanged()) {
+            CalculateWindowSize();
+            Invalidate(FALSE);
+        }
     }
 
     if (nIDEvent == TooltipAutoPopTimer)

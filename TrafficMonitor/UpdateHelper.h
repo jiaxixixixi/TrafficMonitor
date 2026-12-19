@@ -9,6 +9,7 @@ public:
         GiteeSource
     };
 
+    std::map<std::wstring, std::wstring> companions;
     bool CheckForUpdate();
     bool HasNewerRelease() const { return m_has_newer_release; }
     const std::wstring& GetVersion() const { return m_version; }

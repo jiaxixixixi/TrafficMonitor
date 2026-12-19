@@ -3,86 +3,48 @@
 #include <algorithm>
 #include <cmath>
 
-CPdhDiskUsage::CPdhDiskUsage()
-    : CPdhQuery(_T("\\PhysicalDisk(*)\\% Idle Time"))
+CPdhDiskUsage::CPdhDiskUsage() : CPdhQuery(_T("\\PhysicalDisk(*)\\% Idle Time")) {}
+
+std::vector<CString> CPdhDiskUsage::GetDiskNames() const
 {
-    m_isAvailable = Initialize();
-    if (m_isAvailable)
-    {
-        // 预热：触发PDH内部初始化（首次QueryValues会填充实例列表）
-        std::vector<CounterValueItem> dummy;
-        QueryValues(dummy);
-        ExtractDiskNames();
-    }
+    std::lock_guard<std::mutex> guard(m_lock);
+    return m_names;
 }
 
-CPdhDiskUsage::~CPdhDiskUsage()
+bool CPdhDiskUsage::GetDiskUsage(const std::wstring& preferred, double& usage)
 {
-}
-
-void CPdhDiskUsage::ExtractDiskNames()
-{
-    m_diskNames.clear();
-    std::vector<CounterValueItem> values;
-
-    if (!QueryValues(values))
-        return;
-
-    for (const auto& item : values)
-    {
-        CString name(item.name.c_str());
-        m_diskNames.push_back(name);
-    }
-}
-
-double CPdhDiskUsage::CalculateUtilization(double idleTime) const
-{
-    // 关键处理：NVMe/RAID等多队列磁盘的空闲时间可能 >100%
-    // 例如: 4队列磁盘空闲时间=400% → 实际空闲=100% → 利用率=0%
-    if (idleTime > 100.0)
-        idleTime = 100.0;
-
-    // 确保范围在0-100
-    idleTime = (std::max)(0.0, (std::min)(100.0, idleTime));
-
-    // 利用率 = 100% - 空闲时间
-    return 100.0 - idleTime;
-}
-
-bool CPdhDiskUsage::GetDiskUsage(int diskIndex, double& usage)
-{
-    usage = 0;
-    if (!m_isAvailable)
+    usage = -1;
+    const auto now = GetTickCount64();
+    if (now < m_retry) return false;
+    if (!Initialize() || !QueryValues(m_values, true)) {
+        if (++m_failures >= 3) {
+            if (query) PdhCloseQuery(query);
+            query = nullptr;
+            counter = nullptr;
+            isInitialized = false;
+            m_failures = 0;
+            m_retry = now + 5000;
+        }
         return false;
-
-    auto& values = m_values;
-    if (!QueryValues(values) || values.empty())
-        return false;
-
-    if (diskIndex < 0 || diskIndex >= static_cast<int>(m_diskNames.size())) return false;
-    const CString target = m_diskNames[diskIndex];
-    for (const auto& v : values) {
-        if (v.name == target.GetString()) {
-            usage = CalculateUtilization(v.value);
-            return true;
+    }
+    m_failures = 0;
+    // A warming counter is still an enumerated disk.
+    {
+        std::lock_guard<std::mutex> guard(m_lock);
+        const bool same = m_names.size() == m_values.size() &&
+            std::equal(m_names.begin(), m_names.end(), m_values.begin(),
+                [](const CString& a, const CounterValueItem& b){return b.name == a.GetString();});
+        if (!same) {
+            m_names.clear();
+            for (const auto& v : m_values) m_names.emplace_back(v.name.c_str());
         }
     }
-    m_diskNames.clear();
-    for (const auto& v : values) m_diskNames.emplace_back(v.name.c_str());
+    const auto target = preferred.empty() ? L"_Total" : preferred.c_str();
+    for (const auto& v : m_values) {
+        if (v.name != target) continue;
+        if (!std::isfinite(v.value)) return false;
+        usage = 100.0 - std::clamp(v.value, 0.0, 100.0);
+        return true;
+    }
     return false;
-
-}
-
-int CPdhDiskUsage::FindDiskIndex(const std::wstring diskName)
-{
-    int disk_index = -1;
-    for (int i = 0; i < static_cast<int>(m_diskNames.size()); i++)
-    {
-        if (diskName == m_diskNames[i].GetString())
-        {
-            disk_index = i;
-            break;
-        }
-    }
-    return disk_index;
 }

@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "PluginInterface.h"
 #include <map>
+#include <unordered_map>
 #include "TaskbarItemOrderHelper.h"
 #include <functional>
 
@@ -63,6 +64,7 @@ private:
 
 private:
     std::vector<IPluginItem*> m_plugins;
+    std::unordered_map<IPluginItem*, int> m_item_indices;
     std::vector<PluginInfo> m_modules;
     std::set<CommonDisplayItem> m_all_display_items_with_plugins;   //包含插件在内的所有任务栏显示项目
     std::map<IPluginItem*, ITMPlugin*> m_plguin_item_map;          //用于根据插件项目查找对应插件的map

@@ -32,28 +32,16 @@ CCPUUsage::CCPUUsage()
 
 double CCPUUsage::GetCpuUsage(bool use_cpu_time)
 {
-    double cpu_usage{};
-    if (use_cpu_time)
-    {
-        cpu_usage = GetCpuUsageByGetSystemTimes();
+    const int source = use_cpu_time ? 1 : 0;
+    const bool changed = previousSource != source;
+    previousSource = source;
+    if (changed) baseline = false;
+    double value{};
+    if (!use_cpu_time && m_pdh_cup_usage_query.GetCPUUsage(value)) {
+        baseline = false;
+        return changed ? -1.0 : value;
     }
-    else
-    {
-        //如果通过pdh获取CPU利用率失败，采用GetSystemTimes获取
-        if (!m_pdh_cup_usage_query.GetCPUUsage(cpu_usage))
-        {
-            cpu_usage = GetCpuUsageByGetSystemTimes();
-            //写入日志
-            //static bool write_log = false;
-            //if (!write_log)
-            //{
-            //    CString str_log = CCommon::LoadTextFormat(IDS_GET_CPU_USAGE_BY_PDH_FAILED_LOG, { fullCounterPath });
-            //    CCommon::WriteLog(str_log, theApp.m_log_path.c_str());
-            //    write_log = true;
-            //}
-        }
-    }
-    return cpu_usage;
+    return GetCpuUsageByGetSystemTimes();
 }
 
 double CCPUUsage::GetCpuUsageByGetSystemTimes()
@@ -62,7 +50,17 @@ double CCPUUsage::GetCpuUsageByGetSystemTimes()
     FILETIME idleTime;
     FILETIME kernelTime;
     FILETIME userTime;
-    GetSystemTimes(&idleTime, &kernelTime, &userTime);
+    if (!GetSystemTimes(&idleTime, &kernelTime, &userTime)) {
+        baseline = false;
+        return -1;
+    }
+    if (!baseline) {
+        m_preidleTime = idleTime;
+        m_prekernelTime = kernelTime;
+        m_preuserTime = userTime;
+        baseline = true;
+        return -1;
+    }
 
     __int64 idle = CCommon::CompareFileTime2(m_preidleTime, idleTime);
     __int64 kernel = CCommon::CompareFileTime2(m_prekernelTime, kernelTime);

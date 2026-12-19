@@ -11,6 +11,8 @@
 #include "Common.h"
 #include "TaskBarDlg.h"
 #include <mutex>
+#include <memory>
+#include "CommonData.h"
 #include "OptionsDlg.h"
 #include "DrawCommon.h"
 #include "IniHelper.h"
@@ -40,14 +42,19 @@ public:
 
 
     CPdhDiskUsage& GetPdhDiskUsageHelper() { return m_disk_usage_helper; }
-    bool IsGetDiskUsageByPdh() const { return m_get_disk_usage_by_pdh; }
 
 protected:
 
 
 // 实现
 protected:
-    NOTIFYICONDATA m_ntIcon;    //通知区域图标
+    NOTIFYICONDATA m_ntIcon{};
+    bool m_icon_added{};
+    void OnSettingChange(UINT flags, LPCTSTR section);
+    bool m_theme_dirty{true};
+    bool m_closing{};
+    ULONGLONG m_shutdown_start{};
+    void ScheduleTaskbarTimer();
     CTaskBarDlg* m_tBarDlg{};     //任务栏窗口的指针
 
     vector<NetWorkConection> m_connections; //保存获取到的要显示到“选择网卡”菜单项中的所有网络连接
@@ -56,12 +63,32 @@ protected:
     struct NetCounters { ULONGLONG id, incoming, outgoing; };
     std::mutex m_network_lock;
     vector<DWORD> m_selected_interfaces;
-    vector<ULONGLONG> m_known_interfaces;
-    struct NetworkReading {
+    vector<ULONGLONG> m_known_interfaces, m_current_interfaces;
+    std::shared_ptr<const GeneralSettingData> m_sampling_settings;
+    struct Sample {
         ULONGLONG received{}, sent{};
-    } m_network_reading;
+        DWORD switchTo{};
+        unsigned generation{};
+        int m_cpu_usage{ -1 };
+        int m_memory_usage{ -1 };
+        double m_cpu_usage_precise{ -1 };
+        double m_memory_usage_precise{ -1 };
+        double m_gpu_usage_precise{ -1 };
+        double m_hdd_usage_precise{ -1 };
+        int m_used_memory{};
+        int m_total_memory{};
+        float m_cpu_temperature{ -1 };
+        float m_cpu_freq{ -1 };
+        float m_gpu_temperature{ -1 };
+        float m_hdd_temperature{ -1 };
+        float m_main_board_temperature{ -1 };
+        int m_gpu_usage{ -1 };
+        int m_hdd_usage{ -1 };
+    } m_latest;
     vector<NetCounters> m_last_network, m_next_network;
-    ULONGLONG m_network_tick{}, m_last_active{}, m_last_topology_check{};
+    ULONGLONG m_network_tick{}, m_last_topology_check{};
+    unsigned m_selection_generation{}, m_challenge_count{};
+    DWORD m_auto_challenger{}, m_active_index{};
     bool m_auto_network{};
     void PublishSelection();
 
@@ -70,15 +97,13 @@ protected:
     CPdhGPUUsage m_gpu_usage_helper;
     CPdhDiskUsage m_disk_usage_helper;
 
-    bool m_get_disk_usage_by_pdh{};
 
     bool m_first_start{ true };     //初始时为true，在定时器第一次启动后置为flase
 
     int m_restart_cnt{ -1 };    //重新初始化次数
     unsigned int m_timer_cnt{};     //定时器触发次数（自程序启动以来的秒数）
     unsigned int m_taskbar_timer_cnt{0}; //适用于TaskBarDlg的定时器触发次数（自程序启动以来的秒数）
-    bool m_taskbar_sample_pending{true};  // UI thread only
-    unsigned int m_taskbar_idle_ticks{};
+    ULONGLONG m_last_taskbar_refresh{};
     int m_insert_to_taskbar_cnt{};  //用来统计尝试嵌入任务栏的次数
     int m_cannot_insert_to_task_bar_warning{ true };   //指示是否会在无法嵌入任务栏时弹出提示框
 

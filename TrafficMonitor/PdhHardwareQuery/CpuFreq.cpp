@@ -25,6 +25,7 @@ CPdhCpuFreq::CPdhCpuFreq()
     auto ppInfo = std::vector<PROCESSOR_POWER_INFORMATION>(si.dwNumberOfProcessors);
     auto status = CallNtPowerInformation(POWER_INFORMATION_LEVEL::ProcessorInformation,
         NULL, 0, &ppInfo[0], sizeof(PROCESSOR_POWER_INFORMATION) * ppInfo.size());
+    if (status != 0) return;
     for (size_t i = 0; i < ppInfo.size(); i++)
     {
         max_cpu_freq = max(max_cpu_freq, ppInfo[i].MaxMhz / 1000.f);
@@ -34,10 +35,11 @@ CPdhCpuFreq::CPdhCpuFreq()
 bool CPdhCpuFreq::GetCpuFreq(float& freq)
 {
     double value{};
-    if (QueryValue(value))
+    if (max_cpu_freq > 0 && QueryValue(value))
     {
         freq = value / 100 * max_cpu_freq;
         return true;
     }
+    freq = -1;
     return false;
 }

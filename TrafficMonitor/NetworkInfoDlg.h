@@ -38,12 +38,13 @@ protected:
 
     struct Lookup {
         std::atomic_bool ready{false}, cancel{false};
-        wstring values[2];
+        int family{};
+        wstring value;
     };
-    std::shared_ptr<Lookup> m_lookup;			//获取外网IP的线程
-    bool m_ip_acquired{ false };        //如果已获取外网ip地址，则为true
+    std::shared_ptr<Lookup> m_lookup[2];
+    ULONGLONG m_checked{};
+    bool RefreshSelected();
 
-    //void GetIPAddress();	//获取IP地址
     void ShowInfo();
     void GetProgramElapsedTime();
     MIB_IFROW& GetConnectIfTable(int connection_index);    //获取当前选择的网络连接的MIB_IFROW对象。connection_index为m_connections中的索引

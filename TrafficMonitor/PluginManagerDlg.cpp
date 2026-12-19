@@ -58,6 +58,43 @@ bool CPluginManagerDlg::IsSelectedPluginEnable()
     return plugin_loaded;
 }
 
+LRESULT CPluginManagerDlg::RefreshVersions(WPARAM, LPARAM)
+{
+    int index = -1;
+    for (const auto& plugin : theApp.m_plugins.GetPlugins()) {
+        ++index;
+        if (plugin.state != CPluginManager::PluginState::PS_SUCCEED) continue;
+        const auto file_name = CFilePathHelper(plugin.file_path).GetFileName();
+        CString status = CCommon::LoadText(IDS_PLUGIN_LOAD_SUCCEED);
+        PluginVersion cur_version(plugin.Property(ITMPlugin::TMI_VERSION));
+        const auto entry = theApp.m_plugin_update.GetPluginLatestVersions(file_name);
+        const auto& latest_version = entry.version;
+        if (entry.failed) {
+            status += L" / ";
+            status += CCommon::LoadText(IDS_CHECK_UPDATE_FAILD);
+            if (!entry.checked.empty()) {
+                status += L" (";
+                status += entry.checked.c_str();
+                status += L")";
+            }
+        }
+        if (cur_version < latest_version)
+        {
+            std::wstring update_info = theApp.m_str_table.LoadTextFormat(IDS_PLUGIN_NEW_VERSION_INFO, { latest_version.GetVersionWString() });
+            std::wstring version_text = plugin.Property(ITMPlugin::TMI_VERSION);
+            version_text += L" (";
+            version_text += update_info;
+            version_text += L')';
+            m_list_ctrl.SetItemText(index, COL_VERSION, version_text.c_str());
+        }
+        else
+        {
+            m_list_ctrl.SetItemText(index, COL_VERSION, plugin.Property(ITMPlugin::TMI_VERSION).c_str());
+        }
+        m_list_ctrl.SetItemText(index, COL_STATUS, status);
+    }
+    return 0;
+}
 CString CPluginManagerDlg::GetDialogName() const
 {
     return _T("PluginManagerDlg");
@@ -79,6 +116,7 @@ bool CPluginManagerDlg::InitializeControls()
 
 
 BEGIN_MESSAGE_MAP(CPluginManagerDlg, CBaseDialog)
+    ON_MESSAGE(WM_PLUGIN_VERSIONS_READY, &CPluginManagerDlg::RefreshVersions)
     ON_NOTIFY(NM_RCLICK, IDC_LIST1, &CPluginManagerDlg::OnNMRClickList1)
     ON_NOTIFY(NM_CLICK, IDC_LIST1, &CPluginManagerDlg::OnNMClickList1)
     ON_BN_CLICKED(IDC_OPTINS_BUTTON, &CPluginManagerDlg::OnBnClickedOptinsButton)
@@ -166,28 +204,9 @@ BOOL CPluginManagerDlg::OnInitDialog()
         int index = m_list_ctrl.GetItemCount();
         m_list_ctrl.InsertItem(index, file_name.c_str(), m_list_ctrl.GetItemCount());
         m_list_ctrl.SetItemText(index, COL_NAME, plugin.Property(ITMPlugin::TMI_NAME).c_str());
-        if (plugin.state == CPluginManager::PluginState::PS_SUCCEED)
-        {
-            //如果插件有更新，在版本号后添加更新信息
-            PluginVersion cur_version(plugin.Property(ITMPlugin::TMI_VERSION));
-            PluginVersion latest_version(theApp.m_plugin_update.GetPluginLatestVersions(file_name));
-            if (cur_version < latest_version)
-            {
-                std::wstring update_info = theApp.m_str_table.LoadTextFormat(IDS_PLUGIN_NEW_VERSION_INFO, { latest_version.GetVersionWString() });
-                std::wstring version_text = plugin.Property(ITMPlugin::TMI_VERSION);
-                version_text += L" (";
-                version_text += update_info;
-                version_text += L')';
-                m_list_ctrl.SetItemText(index, COL_VERSION, version_text.c_str());
-            }
-            else
-            {
-                m_list_ctrl.SetItemText(index, COL_VERSION, plugin.Property(ITMPlugin::TMI_VERSION).c_str());
-            }
-        }
         m_list_ctrl.SetItemText(index, COL_STATUS, status);
     }
-
+    RefreshVersions(0, 0);
     if (theApp.m_general_data.update_source == 1)   //更新源为Gitee，跳转到Gitee的链接
         m_plugin_download_lnk.SetURL(L"https://gitee.com/zhongyang219/TrafficMonitorPlugins/blob/main/download/plugin_download.md");
     else //更新源为Github

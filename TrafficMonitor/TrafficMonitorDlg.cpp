@@ -77,6 +77,7 @@ CTrafficMonitorDlg* CTrafficMonitorDlg::Instance()
 
 BEGIN_MESSAGE_MAP(CTrafficMonitorDlg, CDialog)
     ON_WM_TIMER()
+    ON_WM_SETTINGCHANGE()
     ON_COMMAND(ID_NETWORK_INFO, &CTrafficMonitorDlg::OnNetworkInfo)
     ON_WM_CLOSE()
     ON_COMMAND(ID_APP_EXIT, &CTrafficMonitorDlg::OnClose)
@@ -109,21 +110,12 @@ END_MESSAGE_MAP()
 
 void CTrafficMonitorDlg::AutoSelect()
 {
-    unsigned __int64 max_in_out_bytes{};
-    unsigned __int64 in_out_bytes;
-    //m_connection_selected = m_connections[0].index;
-    m_connection_selected = 0;
-    //自动选择连接时，查找已发送和已接收字节数之和最多的那个连接，并将其设置为当前查看的连接
-    for (size_t i{}; i < m_connections.size(); i++)
-    {
-        auto table = GetConnectIfTable(i);
-        if (table.dwOperStatus == IF_OPER_STATUS_OPERATIONAL)     //只选择网络状态为正常的连接
-        {
-            in_out_bytes = static_cast<ULONGLONG>(table.dwInOctets) + table.dwOutOctets;
-            if (in_out_bytes > max_in_out_bytes)
-            {
-                max_in_out_bytes = in_out_bytes;
-                m_connection_selected = i;
+    // Start with a usable interface. The worker nominates a sustained leader.
+    if (GetConnectIfTable(m_connection_selected).dwOperStatus != IF_OPER_STATUS_OPERATIONAL) {
+        for (size_t i=0; i<m_connections.size(); ++i) {
+            if (GetConnectIfTable(static_cast<int>(i)).dwOperStatus == IF_OPER_STATUS_OPERATIONAL) {
+                m_connection_selected = static_cast<int>(i);
+                break;
             }
         }
     }
@@ -304,6 +296,7 @@ void CTrafficMonitorDlg::SetConnectionMenuState(CMenu* pMenu)
 
 void CTrafficMonitorDlg::CloseTaskBarWnd()
 {
+    KillTimer(TASKBAR_TIMER);
     if (m_tBarDlg != nullptr)
     {
         if (IsTaskbarWndValid())
@@ -343,38 +336,42 @@ void CTrafficMonitorDlg::OpenTaskBarWnd()
         break;
     }
     m_tBarDlg->ShowWindow(SW_SHOW);
+    ScheduleTaskbarTimer();
     //m_tBarDlg->ShowInfo();
     //IniTaskBarConnectionMenu();
 }
 
+void CTrafficMonitorDlg::ScheduleTaskbarTimer()
+{
+    SetTimer(TASKBAR_TIMER, theApp.IsWindows11Taskbar() ? 500 : 100, nullptr);
+}
+
+void CTrafficMonitorDlg::OnSettingChange(UINT flags, LPCTSTR section)
+{
+    CDialog::OnSettingChange(flags, section);
+    m_theme_dirty = true;
+}
+
 void CTrafficMonitorDlg::AddNotifyIcon()
 {
-    if (theApp.m_cfg_data.m_show_task_bar_wnd)
-        CloseTaskBarWnd();
-    //添加通知栏图标
-    ::Shell_NotifyIcon(NIM_ADD, &m_ntIcon);
-    if (theApp.m_cfg_data.m_show_task_bar_wnd)
-        OpenTaskBarWnd();
+    if (m_icon_added) return;
+    m_icon_added = ::Shell_NotifyIcon(NIM_ADD, &m_ntIcon) != FALSE;
+    if (m_icon_added && IsTaskbarWndValid()) m_tBarDlg->WidthChanged();
 }
 
 void CTrafficMonitorDlg::DeleteNotifyIcon()
 {
-    if (theApp.m_cfg_data.m_show_task_bar_wnd)
-        CloseTaskBarWnd();
-    //删除通知栏图标
+    if (!m_icon_added) return;
     ::Shell_NotifyIcon(NIM_DELETE, &m_ntIcon);
-    if (theApp.m_cfg_data.m_show_task_bar_wnd)
-        OpenTaskBarWnd();
+    m_icon_added = false;
+    if (IsTaskbarWndValid()) m_tBarDlg->WidthChanged();
 }
 
 void CTrafficMonitorDlg::ShowNotifyTip(const wchar_t* title, const wchar_t* message)
 {
     //要显示通知区提示，必须先将通知区图标显示出来
-    if (!theApp.m_general_data.show_notify_icon)
-    {
-        //添加通知栏图标
-        AddNotifyIcon();
-    }
+    if (!m_icon_added) AddNotifyIcon();
+    if (!m_icon_added) return;
     //显示通知提示
     m_ntIcon.uFlags |= NIF_INFO;
     //wcscpy_s(m_ntIcon.szInfo, message ? message : _T(""));
@@ -395,6 +392,9 @@ void CTrafficMonitorDlg::ShowNotifyTip(const wchar_t* title, const wchar_t* mess
 
 void CTrafficMonitorDlg::UpdateNotifyIconTip()
 {
+    if (!m_icon_added && theApp.m_general_data.show_notify_icon && m_timer_cnt % 5 == 0)
+        AddNotifyIcon();
+    if (!m_icon_added) return;
     CString strTip;         //鼠标指向图标时显示的提示
 #ifdef _DEBUG
     strTip = CCommon::LoadText(IDS_TRAFFICMONITOR, _T(" (Debug)"));
@@ -407,8 +407,10 @@ void CTrafficMonitorDlg::UpdateNotifyIconTip()
 
     strTip += CCommon::StringFormat(_T("\r\n<%1%>: <%2%>/s"), { CCommon::LoadText(IDS_UPLOAD), out_speed });
     strTip += CCommon::StringFormat(_T("\r\n<%1%>: <%2%>/s"), { CCommon::LoadText(IDS_DOWNLOAD), in_speed });
-    strTip += CCommon::StringFormat(_T("\r\nCPU: <%1%> %"), { theApp.m_cpu_usage });
-    strTip += CCommon::StringFormat(_T("\r\n<%1%>: <%2%> %"), { CCommon::LoadText(IDS_MEMORY), theApp.m_memory_usage });
+    if (theApp.m_cpu_usage >= 0)
+        strTip += CCommon::StringFormat(_T("\r\nCPU: <%1%> %"), { theApp.m_cpu_usage });
+    if (theApp.m_memory_usage >= 0)
+        strTip += CCommon::StringFormat(_T("\r\n<%1%>: <%2%> %"), { CCommon::LoadText(IDS_MEMORY), theApp.m_memory_usage });
     if (IsTemperatureNeeded())
     {
         if (theApp.m_general_data.IsHardwareEnable(HI_GPU) && theApp.m_gpu_usage >= 0)
@@ -425,8 +427,10 @@ void CTrafficMonitorDlg::UpdateNotifyIconTip()
             strTip += CCommon::StringFormat(_T("\r\n<%1%>: <%2%> %"), { CCommon::LoadText(IDS_HDD_USAGE), theApp.m_hdd_usage });
     }
 
-    CCommon::WStringCopy(m_ntIcon.szTip, 128, strTip);
-    ::Shell_NotifyIcon(NIM_MODIFY, &m_ntIcon);
+    strTip.Truncate(min(strTip.GetLength(), static_cast<int>(_countof(m_ntIcon.szTip)) - 1));
+    if (strTip == m_ntIcon.szTip) return;
+    CCommon::WStringCopy(m_ntIcon.szTip, _countof(m_ntIcon.szTip), strTip);
+    if (!::Shell_NotifyIcon(NIM_MODIFY, &m_ntIcon)) m_icon_added = false;
 
 }
 
@@ -462,6 +466,7 @@ void CTrafficMonitorDlg::ApplySettings(COptionsDlg& optionsDlg)
         );
     theApp.m_taskbar_data = optionsDlg.m_taskbar_settings.m_data;
     theApp.m_general_data = optionsDlg.m_general_settings.m_data;
+    PublishSelection();
     theApp.SendSettingsToPlugin();
 
     CGeneralSettingsDlg::CheckTaskbarDisplayItem();
@@ -570,6 +575,7 @@ BOOL CTrafficMonitorDlg::OnInitDialog()
     //theApp.UpdateTaskbarWndMenu();
 
     IniConnection();    //初始化连接
+    if (!m_pIfTable) PublishSelection();
     if (theApp.IsForceShowNotifyIcon())
         theApp.m_general_data.show_notify_icon = true;
 
@@ -598,7 +604,7 @@ BOOL CTrafficMonitorDlg::OnInitDialog()
     m_ntIcon.uCallbackMessage = MY_WM_NOTIFYICON;   //应用程序定义的消息ID号
     m_ntIcon.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP; //图标的属性：设置成员uCallbackMessage、hIcon、szTip有效
     if (theApp.m_general_data.show_notify_icon)
-        ::Shell_NotifyIcon(NIM_ADD, &m_ntIcon); //在系统通知区域增加这个图标
+        AddNotifyIcon();
 
 
     //设置1000毫秒触发的定时器
@@ -611,7 +617,6 @@ BOOL CTrafficMonitorDlg::OnInitDialog()
     //获取启动时的时间
     GetLocalTime(&m_start_time);
 
-    SetTimer(TASKBAR_TIMER, 100, NULL);
 
     return TRUE;  // 除非将焦点设置到控件，否则返回 TRUE
 }
@@ -622,12 +627,17 @@ BOOL CTrafficMonitorDlg::OnInitDialog()
 
 void CTrafficMonitorDlg::PublishSelection()
 {
+    auto settings = std::make_shared<GeneralSettingData>(theApp.m_general_data);
     std::lock_guard<std::mutex> lock(m_network_lock);
+    m_sampling_settings = std::move(settings);
+    ++m_selection_generation;
+    m_auto_challenger = m_challenge_count = 0;
+    m_active_index = GetConnectIfTable(m_connection_selected).dwIndex;
     m_selected_interfaces.clear();
     m_auto_network = theApp.m_cfg_data.m_auto_select;
     if (!m_pIfTable) return;
     for (size_t i=0; i<m_connections.size(); ++i) {
-        if (!theApp.m_cfg_data.m_select_all && i != static_cast<size_t>(m_connection_selected)) continue;
+        if (!m_auto_network && !theApp.m_cfg_data.m_select_all && i != static_cast<size_t>(m_connection_selected)) continue;
         const auto row = GetConnectIfTable(static_cast<int>(i));
         if (row.dwIndex) m_selected_interfaces.push_back(row.dwIndex);
     }
@@ -640,7 +650,14 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     PMIB_IF_TABLE2 raw = nullptr;
     unsigned flags = 0;
     ULONGLONG down = 0, up = 0;
-    NetworkReading reading{};
+    Sample sample;
+    std::shared_ptr<const GeneralSettingData> settings;
+    {
+        std::lock_guard<std::mutex> lock(m_network_lock);
+        settings = m_sampling_settings;
+        sample.generation = m_selection_generation;
+    }
+    if (!settings) return;
     const auto now = GetTickCount64();
     if (GetIfTable2(&raw) == NO_ERROR && raw) {
         std::unique_ptr<MIB_IF_TABLE2, decltype(&FreeMibTable)> table(raw, &FreeMibTable);
@@ -649,12 +666,16 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         {
             std::lock_guard<std::mutex> lock(m_network_lock);
             next.reserve(m_selected_interfaces.size());
+            ULONGLONG best = 0;
+            DWORD winner = 0;
+            bool activeUp = false;
             // Compare snapshots from the same API. The legacy UI table
             // can omit interfaces returned by GetIfTable2.
             if (!m_last_topology_check || now - m_last_topology_check >= 3000) {
                 const bool initialized = m_last_topology_check != 0;
                 m_last_topology_check = now;
-                vector<ULONGLONG> current;
+                auto& current = m_current_interfaces;
+                current.clear();
                 current.reserve(raw->NumEntries);
                 for (ULONG i=0; i<raw->NumEntries; ++i)
                     current.push_back(raw->Table[i].InterfaceLuid.Value);
@@ -666,33 +687,45 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
                 const auto& row = raw->Table[i];
                 if (std::find(m_selected_interfaces.begin(),m_selected_interfaces.end(),row.InterfaceIndex)==m_selected_interfaces.end()) continue;
                 const NetCounters fresh{row.InterfaceLuid.Value, row.InOctets, row.OutOctets};
+                ULONGLONG rx = 0, tx = 0;
                 for (const auto& old : m_last_network) {
                     if (old.id != fresh.id) continue;
-                    if (fresh.incoming >= old.incoming) down += fresh.incoming - old.incoming;
-                    if (fresh.outgoing >= old.outgoing) up += fresh.outgoing - old.outgoing;
+                    if (fresh.incoming >= old.incoming) rx = fresh.incoming - old.incoming;
+                    if (fresh.outgoing >= old.outgoing) tx = fresh.outgoing - old.outgoing;
                     break;
+                }
+                if (!m_auto_network || row.InterfaceIndex == m_active_index) {
+                    down += rx;
+                    up += tx;
+                }
+                if (m_auto_network && row.OperStatus == IfOperStatusUp) {
+                    if (row.InterfaceIndex == m_active_index) activeUp = true;
+                    if (!winner || rx + tx > best) {
+                        winner = row.InterfaceIndex;
+                        best = rx + tx;
+                    }
                 }
                 next.push_back(fresh);
             }
-            if (down || up || !m_auto_network || !m_last_active) m_last_active = now;
-            if (m_auto_network && now - m_last_active >= 30000) {
-                flags |= 2;
-                m_last_active = now;
+            if (m_auto_network && winner && winner != m_active_index &&
+                (!activeUp || best > down + up)) {
+                if (m_auto_challenger != winner) {
+                    m_auto_challenger = winner;
+                    m_challenge_count = 0;
+                }
+                if (!activeUp || ++m_challenge_count >= 3) sample.switchTo = winner;
+            } else {
+                m_auto_challenger = m_challenge_count = 0;
             }
         }
         if (!m_network_tick || now > m_network_tick) {
             const ULONGLONG delta = m_network_tick ? now - m_network_tick : 1;
-            reading.received = down * 1000 / delta;
-            reading.sent = up * 1000 / delta;
+            sample.received = down * 1000 / delta;
+            sample.sent = up * 1000 / delta;
             m_network_tick = now;
             m_last_network.swap(next);
         }
     }
-    {
-        std::lock_guard<std::mutex> lock(m_network_lock);
-        m_network_reading = reading;
-    }
-
     bool lite_version = false;
 #ifdef WITHOUT_TEMPERATURE
     lite_version = true;
@@ -700,56 +733,34 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
 
     bool cpu_freq_acquired = false;
     bool gpu_usage_acquired = false;
-    m_get_disk_usage_by_pdh = false;
+    bool diskPdh = false;
 
     //获取CPU使用率
-    theApp.m_cpu_usage_precise = m_cpu_usage_helper.GetCpuUsage(
-        theApp.m_general_data.cpu_usage_acquire_method == GeneralSettingData::CA_CPU_TIME);
-    theApp.m_cpu_usage = static_cast<int>(theApp.m_cpu_usage_precise);
+    sample.m_cpu_usage_precise = m_cpu_usage_helper.GetCpuUsage(
+        settings->cpu_usage_acquire_method == GeneralSettingData::CA_CPU_TIME);
+    sample.m_cpu_usage = static_cast<int>(sample.m_cpu_usage_precise);
 
     //获取CPU频率
-    //if (lite_version || is_arm64ec || !theApp.m_general_data.IsHardwareEnable(HI_CPU))
+    //if (lite_version || is_arm64ec || !settings->IsHardwareEnable(HI_CPU))
     //{
-    if (m_cpu_freq_helper.GetCpuFreq(theApp.m_cpu_freq))
+    if (m_cpu_freq_helper.GetCpuFreq(sample.m_cpu_freq))
         cpu_freq_acquired = true;
     //}
 
     //获取GPU利用率
-    if (lite_version /*|| is_arm64ec*/ || !theApp.m_general_data.IsHardwareEnable(HI_GPU))
+    if (lite_version /*|| is_arm64ec*/ || !settings->IsHardwareEnable(HI_GPU))
     {
-        gpu_usage_acquired = m_gpu_usage_helper.GetGpuUsage(theApp.m_gpu_usage_precise);
+        gpu_usage_acquired = m_gpu_usage_helper.GetGpuUsage(sample.m_gpu_usage_precise);
         if (!gpu_usage_acquired)
-            theApp.m_gpu_usage_precise = -1;
-        theApp.m_gpu_usage = gpu_usage_acquired ? static_cast<int>(theApp.m_gpu_usage_precise + 0.5) : -1;
+            sample.m_gpu_usage_precise = -1;
+        sample.m_gpu_usage = gpu_usage_acquired ? static_cast<int>(sample.m_gpu_usage_precise + 0.5) : -1;
     }
 
     //获取硬盘利用率
-    if (lite_version /*|| is_arm64ec*/ || !theApp.m_general_data.IsHardwareEnable(HI_HDD))
+    if (lite_version /*|| is_arm64ec*/ || !settings->IsHardwareEnable(HI_HDD))
     {
-        int disk_index = m_disk_usage_helper.FindDiskIndex(theApp.m_general_data.hard_disk_name);
-        //没有找到要监控的硬盘时默认使用总体利用率
-        if (disk_index < 0)
-        {
-            disk_index = m_disk_usage_helper.FindDiskIndex(L"_Total");
-            if (disk_index >= 0)
-            {
-                theApp.m_general_data.hard_disk_name = L"_Total";
-            }
-            //仍然没有找到使用第1块硬盘
-            else
-            {
-                const auto& disk_names = m_disk_usage_helper.GetDiskNames();
-                if (!disk_names.empty())
-                {
-                    disk_index = 0;
-                    theApp.m_general_data.hard_disk_name = disk_names.front();
-                }
-            }
-        }
-        m_get_disk_usage_by_pdh = m_disk_usage_helper.GetDiskUsage(disk_index, theApp.m_hdd_usage_precise);
-        if (!m_get_disk_usage_by_pdh)
-            theApp.m_hdd_usage_precise = -1;
-        theApp.m_hdd_usage = m_get_disk_usage_by_pdh ? static_cast<int>(theApp.m_hdd_usage_precise + 0.5) : -1;
+        diskPdh = m_disk_usage_helper.GetDiskUsage(settings->hard_disk_name, sample.m_hdd_usage_precise);
+        sample.m_hdd_usage = diskPdh ? static_cast<int>(sample.m_hdd_usage_precise + 0.5) : -1;
     }
 
     //获取内存利用率
@@ -757,20 +768,20 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     if (GlobalMemoryStatusEx(&statex) && statex.ullTotalPhys != 0)
     {
         const ULONGLONG used = statex.ullTotalPhys - statex.ullAvailPhys;
-        theApp.m_memory_usage = statex.dwMemoryLoad;
-        theApp.m_memory_usage_precise = used * 100.0 / statex.ullTotalPhys;
-        theApp.m_used_memory = static_cast<int>(used / 1024);
-        theApp.m_total_memory = static_cast<int>(statex.ullTotalPhys / 1024);
+        sample.m_memory_usage = statex.dwMemoryLoad;
+        sample.m_memory_usage_precise = used * 100.0 / statex.ullTotalPhys;
+        sample.m_used_memory = static_cast<int>(used / 1024);
+        sample.m_total_memory = static_cast<int>(statex.ullTotalPhys / 1024);
     }
     else
     {
-        theApp.m_memory_usage = -1;
-        theApp.m_memory_usage_precise = -1;
+        sample.m_memory_usage = -1;
+        sample.m_memory_usage_precise = -1;
     }
 
 #ifndef WITHOUT_TEMPERATURE
     //获取温度
-    if (IsTemperatureNeeded() && theApp.m_pMonitor != nullptr)
+    if ((settings->IsHardwareEnable(HI_CPU) || settings->IsHardwareEnable(HI_GPU) || settings->IsHardwareEnable(HI_HDD) || settings->IsHardwareEnable(HI_MBD)) && theApp.m_pMonitor != nullptr)
     {
         CSingleLock sync(&theApp.m_minitor_lib_critical, TRUE);
         CString error_info = CCommon::LoadText(IDS_HARDWARE_INFO_ACQUIRE_FAILED_ERROR);
@@ -792,72 +803,49 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         {
             AfxMessageBox(monitor_error_message.c_str(), MB_ICONERROR | MB_OK);
         }
-        //theApp.m_cpu_temperature = theApp.m_pMonitor->CpuTemperature();
-        theApp.m_gpu_temperature = theApp.m_pMonitor->GpuTemperature();
-        //theApp.m_hdd_temperature = theApp.m_pMonitor->HDDTemperature();
-        theApp.m_main_board_temperature = theApp.m_pMonitor->MainboardTemperature();
+        //sample.m_cpu_temperature = theApp.m_pMonitor->CpuTemperature();
+        sample.m_gpu_temperature = theApp.m_pMonitor->GpuTemperature();
+        //sample.m_hdd_temperature = theApp.m_pMonitor->HDDTemperature();
+        sample.m_main_board_temperature = theApp.m_pMonitor->MainboardTemperature();
         if (!gpu_usage_acquired)
         {
-            theApp.m_gpu_usage_precise = theApp.m_pMonitor->GpuUsage();
-            theApp.m_gpu_usage = static_cast<int>(theApp.m_gpu_usage_precise);
+            sample.m_gpu_usage_precise = theApp.m_pMonitor->GpuUsage();
+            sample.m_gpu_usage = static_cast<int>(sample.m_gpu_usage_precise);
         }
         if (!cpu_freq_acquired)
-            theApp.m_cpu_freq = theApp.m_pMonitor->CpuFreq();
+            sample.m_cpu_freq = theApp.m_pMonitor->CpuFreq();
         //获取CPU温度
         if (!theApp.m_pMonitor->AllCpuTemperature().empty())
         {
-            if (theApp.m_general_data.cpu_core_name == CCommon::LoadText(IDS_AVREAGE_TEMPERATURE).GetString())  //如果选择了平均温度
+            if (settings->cpu_core_name == CCommon::LoadText(IDS_AVREAGE_TEMPERATURE).GetString())  //如果选择了平均温度
             {
-                theApp.m_cpu_temperature = theApp.m_pMonitor->CpuTemperature();
+                sample.m_cpu_temperature = theApp.m_pMonitor->CpuTemperature();
             }
             else
             {
-                auto iter = theApp.m_pMonitor->AllCpuTemperature().find(theApp.m_general_data.cpu_core_name);
+                auto iter = theApp.m_pMonitor->AllCpuTemperature().find(settings->cpu_core_name);
                 if (iter == theApp.m_pMonitor->AllCpuTemperature().end())
                 {
                     iter = theApp.m_pMonitor->AllCpuTemperature().begin();
-                    theApp.m_general_data.cpu_core_name = iter->first;
+
                 }
-                theApp.m_cpu_temperature = iter->second;
+                sample.m_cpu_temperature = iter->second;
             }
         }
         else
         {
-            theApp.m_cpu_temperature = -1;
+            sample.m_cpu_temperature = -1;
         }
         //获取硬盘温度
-        if (!theApp.m_pMonitor->AllHDDTemperature().empty())
-        {
-            auto iter = theApp.m_pMonitor->AllHDDTemperature().find(theApp.m_general_data.hard_disk_name);
-            if (iter == theApp.m_pMonitor->AllHDDTemperature().end())
-            {
-                iter = theApp.m_pMonitor->AllHDDTemperature().begin();
-                theApp.m_general_data.hard_disk_name = iter->first;
-            }
-            theApp.m_hdd_temperature = iter->second;
-        }
-        else
-        {
-            theApp.m_hdd_temperature = -1;
-        }
-        //获取硬盘利用率
-        if (!m_get_disk_usage_by_pdh)
-        {
-            if (!theApp.m_pMonitor->AllHDDUsage().empty())
-            {
-                auto iter = theApp.m_pMonitor->AllHDDUsage().find(theApp.m_general_data.hard_disk_name);
-                if (iter == theApp.m_pMonitor->AllHDDUsage().end())
-                {
-                    iter = theApp.m_pMonitor->AllHDDUsage().begin();
-                    theApp.m_general_data.hard_disk_name = iter->first;
-                }
-                theApp.m_hdd_usage_precise = iter->second;
-                theApp.m_hdd_usage = static_cast<int>(theApp.m_hdd_usage_precise);
-            }
-            else
-            {
-                theApp.m_hdd_usage = -1;
-                theApp.m_hdd_usage_precise = -1;
+        const auto& temps = theApp.m_pMonitor->AllHDDTemperature();
+        auto temp = settings->hard_disk_name.empty() ? temps.begin() : temps.find(settings->hard_disk_name);
+        if (temp != temps.end()) sample.m_hdd_temperature = temp->second;
+        if (!diskPdh) {
+            const auto& usage = theApp.m_pMonitor->AllHDDUsage();
+            auto disk = settings->hard_disk_name.empty() ? usage.begin() : usage.find(settings->hard_disk_name);
+            if (disk != usage.end()) {
+                sample.m_hdd_usage_precise = disk->second;
+                sample.m_hdd_usage = static_cast<int>(sample.m_hdd_usage_precise);
             }
         }
     }
@@ -868,25 +856,35 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     {
         if (plugin_info.plugin != nullptr)
         {
+            if (::WaitForSingleObject(m_monitor_stop_requested, 0) == WAIT_OBJECT_0) return;
+            const auto callbackStart = GetTickCount64();
             plugin_info.plugin->DataRequired();
+            if (::WaitForSingleObject(m_monitor_stop_requested, 0) == WAIT_OBJECT_0) return;
             ITMPlugin::MonitorInfo monitor_info{};
-            monitor_info.up_speed = reading.sent;
-            monitor_info.down_speed = reading.received;
-            monitor_info.cpu_usage = theApp.m_cpu_usage;
-            monitor_info.memory_usage = theApp.m_memory_usage;
-            monitor_info.gpu_usage = theApp.m_gpu_usage;
-            monitor_info.hdd_usage = theApp.m_hdd_usage;
-            monitor_info.cpu_temperature = theApp.m_cpu_temperature;
-            monitor_info.gpu_temperature = theApp.m_gpu_temperature;
-            monitor_info.hdd_temperature = theApp.m_hdd_temperature;
-            monitor_info.cpu_freq = theApp.m_cpu_freq;
-            monitor_info.main_board_temperature = theApp.m_main_board_temperature;
+            monitor_info.up_speed = sample.sent;
+            monitor_info.down_speed = sample.received;
+            monitor_info.cpu_usage = sample.m_cpu_usage;
+            monitor_info.memory_usage = sample.m_memory_usage;
+            monitor_info.gpu_usage = sample.m_gpu_usage;
+            monitor_info.hdd_usage = sample.m_hdd_usage;
+            monitor_info.cpu_temperature = sample.m_cpu_temperature;
+            monitor_info.gpu_temperature = sample.m_gpu_temperature;
+            monitor_info.hdd_temperature = sample.m_hdd_temperature;
+            monitor_info.cpu_freq = sample.m_cpu_freq;
+            monitor_info.main_board_temperature = sample.m_main_board_temperature;
             plugin_info.plugin->OnMonitorInfo(monitor_info);
+            if (GetTickCount64() - callbackStart >= 5000) {
+                const std::wstring warning = L"Slow monitor callback (>=5s): " + plugin_info.file_path;
+                CCommon::WriteLog(warning.c_str(), theApp.m_log_path.c_str());
+            }
         }
     }
 
 
-    //发送监控信息更新消息
+    {
+        std::lock_guard<std::mutex> lock(m_network_lock);
+        m_latest = sample;
+    }
     PostMessage(WM_MONITOR_INFO_UPDATED, flags);
 }
 
@@ -897,9 +895,10 @@ UINT CTrafficMonitorDlg::MonitorThreadCallback(LPVOID dwUser)
     // The stop event takes precedence over pending work.
     while (::WaitForMultipleObjects(_countof(events), events, FALSE, INFINITE) == WAIT_OBJECT_0 + 1)
     {
-        dlg->DoMonitorAcquisition();
-        // Preserve the existing cadence when a sample runs longer than its interval.
-        dlg->m_monitor_sample_requested.ResetEvent();
+        // The auto-reset event retains at most one tick during slow acquisition.
+        try { dlg->DoMonitorAcquisition(); }
+        catch (CException* ex) { ex->Delete(); TRACE("Monitor acquisition failed\n"); }
+        catch (...) { TRACE("Monitor acquisition failed\n"); }
     }
     dlg->m_monitor_thread_exited.SetEvent();
     return 0;
@@ -923,6 +922,10 @@ void CTrafficMonitorDlg::ExitMonitorThread()
 void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
 {
     // TODO: 在此添加消息处理程序代码和/或调用默认值
+    if (m_closing) {
+        if (nIDEvent == STOP_POLL_TIMER) OnClose();
+        return;
+    }
     if (nIDEvent == MONITOR_TIMER)
     {
         //通知线程获取监控数据
@@ -932,6 +935,8 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
     if (nIDEvent == MAIN_TIMER)
     {
         m_timer_cnt++;
+        if (!m_pIfTable && m_timer_cnt % 5 == 0) IniConnection();
+        theApp.PollUpdates();
         if (m_first_start)      //这个if语句在程序启动后1秒执行
         {
             //打开任务栏窗口
@@ -979,52 +984,31 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
         //last_value: 传递一个static或可以在此lambda表达式调用结束后继续存在的变量，用于保存上一次的值
         //notify_time: 传递一个static或可以在此lambda表达式调用结束后继续存在的变量，用于记录上次弹出提示的时间（定时器触发次数）
         //tip_str: 要提示的消息
-        auto checkNotifyTip = [&](GeneralSettingData::NotifyTipSettings setting_data, int value, int& last_value, int& notify_time, LPCTSTR tip_str)
-        {
-            if (setting_data.enable)
-            {
-                if (last_value < setting_data.tip_value && value >= setting_data.tip_value && (m_timer_cnt - notify_time > static_cast<unsigned int>(theApp.m_notify_interval)))
-                {
-                    ShowNotifyTip(CCommon::LoadText(_T("TrafficMonitor "), IDS_NOTIFY, _T("")), tip_str);
-                    notify_time = m_timer_cnt;
-                }
-                last_value = value;
-            }
+        struct Alert { int last{}; unsigned tick{}; };
+        static Alert alerts[5];
+        auto notify = [&](Alert& state, const GeneralSettingData::NotifyTipSettings& rule,
+                          int value, LPCTSTR id, LPCTSTR suffix) {
+            if (!rule.enable || value < 0) { state.last = 0; return; }
+            const bool crossed = state.last < rule.tip_value && value >= rule.tip_value;
+            state.last = value;
+            if (!crossed || (state.tick && m_timer_cnt - state.tick <= static_cast<unsigned>(theApp.m_notify_interval))) return;
+            CString info;
+            info.Format(CCommon::LoadText(id, suffix), value);
+            ShowNotifyTip(CCommon::LoadText(_T("TrafficMonitor "), IDS_NOTIFY, _T("")), info);
+            state.tick = m_timer_cnt;
         };
-
-        //检查是否要弹出内存使用率超出提示
-        CString info;
-        info.Format(CCommon::LoadText(IDS_MEMORY_UDAGE_EXCEED, _T(" %d%%!")), theApp.m_memory_usage);
-        static int last_memory_usage;
-        static int memory_usage_notify_time{ -theApp.m_notify_interval };       //记录上次弹出提示时的时间
-        checkNotifyTip(theApp.m_general_data.memory_usage_tip, theApp.m_memory_usage, last_memory_usage, memory_usage_notify_time, info.GetString());
-
-        //检查是否要弹出CPU温度使用率超出提示
-        info.Format(CCommon::LoadText(IDS_CPU_TEMPERATURE_EXCEED, _T(" %d°C!")), static_cast<int>(theApp.m_cpu_temperature));
-        static int last_cpu_temp;
-        static int cpu_temp_notify_time{ -theApp.m_notify_interval };       //记录上次弹出提示时的时间
-        checkNotifyTip(theApp.m_general_data.cpu_temp_tip, theApp.m_cpu_temperature, last_cpu_temp, cpu_temp_notify_time, info.GetString());
-
-        //检查是否要弹出显卡温度使用率超出提示
-        info.Format(CCommon::LoadText(IDS_GPU_TEMPERATURE_EXCEED, _T(" %d°C!")), static_cast<int>(theApp.m_gpu_temperature));
-        static int last_gpu_temp;
-        static int gpu_temp_notify_time{ -theApp.m_notify_interval };       //记录上次弹出提示时的时间
-        checkNotifyTip(theApp.m_general_data.gpu_temp_tip, theApp.m_gpu_temperature, last_gpu_temp, gpu_temp_notify_time, info.GetString());
-
-        //检查是否要弹出硬盘温度使用率超出提示
-        info.Format(CCommon::LoadText(IDS_HDD_TEMPERATURE_EXCEED, _T(" %d°C!")), static_cast<int>(theApp.m_hdd_temperature));
-        static int last_hdd_temp;
-        static int hdd_temp_notify_time{ -theApp.m_notify_interval };       //记录上次弹出提示时的时间
-        checkNotifyTip(theApp.m_general_data.hdd_temp_tip, theApp.m_hdd_temperature, last_hdd_temp, hdd_temp_notify_time, info.GetString());
-
-        //检查是否要弹出主板温度使用率超出提示
-        info.Format(CCommon::LoadText(IDS_MBD_TEMPERATURE_EXCEED, _T(" %d°C!")), static_cast<int>(theApp.m_main_board_temperature));
-        static int last_main_board_temp;
-        static int main_board_temp_notify_time{ -theApp.m_notify_interval };        //记录上次弹出提示时的时间
-        checkNotifyTip(theApp.m_general_data.mainboard_temp_tip, theApp.m_main_board_temperature, last_main_board_temp, main_board_temp_notify_time, info.GetString());
-
-
-        CWindowsSettingHelper::CheckWindows10LightTheme();        //每隔1秒钟检查一下当前系统是否为白色主题
+        const auto& cfg = theApp.m_general_data;
+        notify(alerts[0], cfg.memory_usage_tip, theApp.m_memory_usage, IDS_MEMORY_UDAGE_EXCEED, L" %d%%!");
+#ifndef WITHOUT_TEMPERATURE
+        notify(alerts[1], cfg.cpu_temp_tip, theApp.m_cpu_temperature, IDS_CPU_TEMPERATURE_EXCEED, L" %d°C!");
+        notify(alerts[2], cfg.gpu_temp_tip, theApp.m_gpu_temperature, IDS_GPU_TEMPERATURE_EXCEED, L" %d°C!");
+        notify(alerts[3], cfg.hdd_temp_tip, theApp.m_hdd_temperature, IDS_HDD_TEMPERATURE_EXCEED, L" %d°C!");
+        notify(alerts[4], cfg.mainboard_temp_tip, theApp.m_main_board_temperature, IDS_MBD_TEMPERATURE_EXCEED, L" %d°C!");
+#endif
+        if (m_theme_dirty || m_timer_cnt % 30 == 0) {
+            m_theme_dirty = false;
+            CWindowsSettingHelper::CheckWindows10LightTheme();
+        }
 
         //根据当前Win10颜色模式自动切换任务栏颜色
         bool light_mode = CWindowsSettingHelper::IsWindows10LightTheme();
@@ -1163,7 +1147,8 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
     if (nIDEvent == TASKBAR_TIMER)
     {
         ++m_taskbar_timer_cnt;
-        if (m_taskbar_timer_cnt % 5 == 0 && theApp.m_cfg_data.m_show_task_bar_wnd && theApp.m_taskbar_data.show_taskbar_wnd_in_secondary_display)
+        const bool modern = theApp.IsWindows11Taskbar();
+        if (m_taskbar_timer_cnt % (modern ? 1 : 5) == 0 && theApp.m_cfg_data.m_show_task_bar_wnd && theApp.m_taskbar_data.show_taskbar_wnd_in_secondary_display)
         {
             static int last_taskbar_num = 0;
             int taskbar_num = CTaskbarHelper::GetSecondaryTaskbarNum();
@@ -1183,7 +1168,7 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
         if (IsTaskbarWndValid())
         {
             //每次100ms*10执行一次屏幕DPI检查，并且尽可能少的检查操作系统版本
-            if (m_taskbar_timer_cnt % 10 == 0 && theApp.m_win_version.IsWindows8Point1OrLater())
+            if (m_taskbar_timer_cnt % (modern ? 2 : 10) == 0 && theApp.m_win_version.IsWindows8Point1OrLater())
             {
                 CTaskBarDlg::CheckWindowMonitorDPIAndHandle(*m_tBarDlg, [p_TaskBarDlg = m_tBarDlg](UINT new_dpi_x, UINT new_dpi_y)
                                                             {
@@ -1196,22 +1181,13 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
                                                                 p_TaskBarDlg->CalculateWindowSize(); });
             }
 
-            // Refresh Explorer geometry twice a second on Win11. Never defer
-            // size changes, DPI adjustments or retries after failed embedding.
-            if (!theApp.IsWindows11Taskbar() || m_taskbar_timer_cnt % 5 == 0 ||
-                m_tBarDlg->NeedsPositionUpdate())
-                m_tBarDlg->AdjustWindowPos();
-
-            // With 1 s sampling, the old 500 ms idle paint repeated the last
-            // frame. Give acquisition two ticks of slack before a fallback.
-            // Keep fast scrolling and independent plugin refresh at slow sample rates.
-            const unsigned int idle_limit = theApp.m_general_data.monitor_time_span <= 1000 ? 12u : 5u;
-            if (m_taskbar_sample_pending ||
-                ++m_taskbar_idle_ticks >= idle_limit)
-            {
-                m_taskbar_sample_pending = false;
-                m_taskbar_idle_ticks = 0;
+            m_tBarDlg->AdjustWindowPos();
+            const auto now = GetTickCount64();
+            const auto interval = static_cast<ULONGLONG>(theApp.m_general_data.monitor_time_span);
+            // Samples invalidate immediately. Keep independent plugin content live.
+            if (now - m_last_taskbar_refresh >= (interval > 1000 ? 1000u : 1500u)) {
                 m_tBarDlg->Invalidate(FALSE);
+                m_last_taskbar_refresh = now;
             }
         }
     }
@@ -1243,7 +1219,25 @@ void CTrafficMonitorDlg::OnNetworkInfo()
 void CTrafficMonitorDlg::OnClose()
 {
     // TODO: 在此添加消息处理程序代码和/或调用默认值
-    ExitMonitorThread();
+    if (!m_closing) {
+        m_closing = true;
+        KillTimer(MONITOR_TIMER);
+        m_monitor_stop_requested.SetEvent();
+        theApp.CancelUpdates();
+        m_shutdown_start = GetTickCount64();
+    }
+    if (m_monitor_thread_started && ::WaitForSingleObject(m_monitor_thread_exited, 0) == WAIT_OBJECT_0)
+        m_monitor_thread_started = false;
+    if (m_monitor_thread_started || !theApp.PollUpdates()) {
+        if (m_shutdown_start && GetTickCount64() - m_shutdown_start >= 5000) {
+            CCommon::WriteLog(m_monitor_thread_started ? L"Waiting for monitor or plugin callback" : L"Waiting for update check",
+                              theApp.m_log_path.c_str());
+            m_shutdown_start = 0;
+        }
+        if (SetTimer(STOP_POLL_TIMER, 100, nullptr)) return;
+        ExitMonitorThread();
+    }
+    KillTimer(STOP_POLL_TIMER);
     theApp.m_cannot_save_config_warning = true;
     theApp.m_cannot_save_global_config_warning = true;
     theApp.SaveConfig();    //退出前保存设置到ini文件
@@ -1368,7 +1362,7 @@ void CTrafficMonitorDlg::OnDestroy()
     CDialog::OnDestroy();
 
     //程序退出时删除通知栏图标
-    ::Shell_NotifyIcon(NIM_DELETE, &m_ntIcon);
+    if (m_icon_added) ::Shell_NotifyIcon(NIM_DELETE, &m_ntIcon);
 
     // 停止监控线程
     ExitMonitorThread();
@@ -1438,21 +1432,11 @@ void CTrafficMonitorDlg::OnAppAbout()
 //当资源管理器重启时会触发此消息
 LRESULT CTrafficMonitorDlg::OnTaskBarCreated(WPARAM wParam, LPARAM lParam)
 {
-    if (m_tBarDlg != nullptr)
-    {
-        CloseTaskBarWnd();
-        if (theApp.m_general_data.show_notify_icon)
-        {
-            //重新添加通知栏图标
-            ::Shell_NotifyIcon(NIM_ADD, &m_ntIcon);
-        }
-        OpenTaskBarWnd();
-    }
-    else
-    {
-        if (theApp.m_general_data.show_notify_icon)
-            ::Shell_NotifyIcon(NIM_ADD, &m_ntIcon);
-    }
+    m_icon_added = false;
+    const bool restart = m_tBarDlg != nullptr;
+    if (restart) CloseTaskBarWnd();
+    if (theApp.m_general_data.show_notify_icon) AddNotifyIcon();
+    if (restart) OpenTaskBarWnd();
     return LRESULT();
 }
 
@@ -1522,23 +1506,46 @@ afx_msg LRESULT CTrafficMonitorDlg::OnTaskbarWndClosed(WPARAM wParam, LPARAM lPa
 afx_msg LRESULT CTrafficMonitorDlg::OnMonitorInfoUpdated(WPARAM wParam, LPARAM lParam)
 {
     if (!m_monitor_thread_started) return 0;
+    Sample sample;
     {
         std::lock_guard<std::mutex> lock(m_network_lock);
-        theApp.m_in_speed = m_network_reading.received;
-        theApp.m_out_speed = m_network_reading.sent;
+        sample = m_latest;
     }
+    if (m_closing) return 0;
     if (wParam & 1) IniConnection();
-    else if ((wParam & 2) && theApp.m_cfg_data.m_auto_select) {
-        for (DWORD i=0; m_pIfTable && i<m_pIfTable->dwNumEntries; ++i) {
-            auto row = m_pIfTable->table[i];
-            if (::GetIfEntry(&row) == NO_ERROR) m_pIfTable->table[i] = row;
+    if (sample.generation != m_selection_generation) return 0;
+    theApp.m_in_speed = sample.received;
+    theApp.m_out_speed = sample.sent;
+    theApp.m_cpu_usage = sample.m_cpu_usage;
+    theApp.m_memory_usage = sample.m_memory_usage;
+    theApp.m_cpu_usage_precise = sample.m_cpu_usage_precise;
+    theApp.m_memory_usage_precise = sample.m_memory_usage_precise;
+    theApp.m_gpu_usage_precise = sample.m_gpu_usage_precise;
+    theApp.m_hdd_usage_precise = sample.m_hdd_usage_precise;
+    theApp.m_used_memory = sample.m_used_memory;
+    theApp.m_total_memory = sample.m_total_memory;
+    theApp.m_cpu_temperature = sample.m_cpu_temperature;
+    theApp.m_cpu_freq = sample.m_cpu_freq;
+    theApp.m_gpu_temperature = sample.m_gpu_temperature;
+    theApp.m_hdd_temperature = sample.m_hdd_temperature;
+    theApp.m_main_board_temperature = sample.m_main_board_temperature;
+    theApp.m_gpu_usage = sample.m_gpu_usage;
+    theApp.m_hdd_usage = sample.m_hdd_usage;
+    if (sample.switchTo && theApp.m_cfg_data.m_auto_select) {
+        for (int i = 0; i < static_cast<int>(m_connections.size()); ++i) {
+            if (m_connections[i].interfaceIndex != sample.switchTo) continue;
+            m_connection_selected = i;
+            theApp.m_cfg_data.m_connection_name = m_connections[i].description_2;
+            PublishSelection();
+            break;
         }
-        AutoSelect();
     }
-    if (IsTaskbarWndValid()) m_tBarDlg->MarkGraphSample();
-    m_taskbar_sample_pending = true;
-    if (IsTaskbarWndValid())
+    if (IsTaskbarWndValid()) {
+        m_tBarDlg->MarkGraphSample();
+        m_tBarDlg->Invalidate(FALSE);
+        m_last_taskbar_refresh = GetTickCount64();
         m_tBarDlg->UpdateToolTips();
+    }
     return 0;
 }
 

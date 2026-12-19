@@ -1,4 +1,6 @@
 ﻿#include "stdafx.h"
+#include <winhttp.h>
+#pragma comment(lib, "winhttp.lib")
 #include "Common.h"
 #include "TrafficMonitor.h"
 
@@ -797,57 +799,43 @@ wstring CCommon::GetJsonValueSimple(const wstring& json_str, const wstring& name
         return wstring();
     index = json_str.find_first_not_of(L"\" ", index + 1);
     size_t index_end = json_str.find_first_of(L"\",]}\r\n", index);
+    if (index == wstring::npos || index_end == wstring::npos) return {};
     wstring result = json_str.substr(index, index_end - index);
     return result;
 }
 
 bool CCommon::GetURL(const wstring& url, std::string& result, const wstring& user_agent)
 {
-    bool succeed{ false };
-    CInternetSession* pSession{};
-    CHttpFile* pfile{};
-    try
-    {
-        pSession = new CInternetSession(user_agent.c_str());
-        pfile = (CHttpFile*)pSession->OpenURL(url.c_str());
-        DWORD dwStatusCode;
-        pfile->QueryInfoStatusCode(dwStatusCode);
-        if (dwStatusCode == HTTP_STATUS_OK)
-        {
-            CString content;
-            CString data;
-            while (pfile->ReadString(data))
-            {
-                content += data;
-            }
-            result = std::string((const char*)content.GetString());
-            succeed = true;
-        }
-        pfile->Close();
-        delete pfile;
-        pSession->Close();
+    result.clear();
+    if (url.compare(0, 8, L"https://") != 0) return false;
+    const auto slash = url.find(L'/', 8);
+    if (slash == std::wstring::npos || slash == 8) return false;
+    const auto host = url.substr(8, slash - 8);
+    using Handle = std::unique_ptr<void, decltype(&WinHttpCloseHandle)>;
+    Handle session(WinHttpOpen(user_agent.c_str(), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0), WinHttpCloseHandle);
+    if (!session || !WinHttpSetTimeouts(session.get(), 5000, 5000, 5000, 5000)) return false;
+    Handle connection(WinHttpConnect(session.get(), host.c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0), WinHttpCloseHandle);
+    if (!connection) return false;
+    Handle request(WinHttpOpenRequest(connection.get(), L"GET", url.c_str() + slash, nullptr,
+        WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE), WinHttpCloseHandle);
+    DWORD disable = WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES;
+    if (!request || !WinHttpSetOption(request.get(), WINHTTP_OPTION_DISABLE_FEATURE, &disable, sizeof(disable)) ||
+        !WinHttpSendRequest(request.get(), WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+            WINHTTP_NO_REQUEST_DATA, 0, 0, 0) || !WinHttpReceiveResponse(request.get(), nullptr)) return false;
+    DWORD status{}, length = sizeof(status);
+    if (!WinHttpQueryHeaders(request.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+        WINHTTP_HEADER_NAME_BY_INDEX, &status, &length, WINHTTP_NO_HEADER_INDEX) || status != 200) return false;
+    char buffer[8192];
+    DWORD read{};
+    const auto start = GetTickCount64();
+    while (GetTickCount64() - start < 10000 && WinHttpReadData(request.get(), buffer, sizeof(buffer), &read)) {
+        if (!read) return !result.empty();
+        if (result.size() + read > 1024 * 1024) return false;
+        result.append(buffer, read);
     }
-    catch (CInternetException* e)
-    {
-        //写入错误日志
-        if (theApp.m_debug_log)
-        {
-            CString info = CCommon::LoadTextFormat(IDS_GET_URL_ERROR_LOG_INFO, { url, static_cast<size_t>(e->m_dwError) });
-            CCommon::WriteLog(info, theApp.m_log_path.c_str());
-        }
-        if (pfile != nullptr)
-        {
-            pfile->Close();
-            delete pfile;
-        }
-        if (pSession != nullptr)
-            pSession->Close();
-        succeed = false;
-        e->Delete();        //没有这句会造成内存泄露
-        SAFE_DELETE(pSession);
-    }
-    SAFE_DELETE(pSession);
-    return succeed;
+    result.clear();
+    return false;
 }
 
 bool CCommon::GetURL(const wstring& url, wstring& result, bool utf8, const wstring& user_agent)

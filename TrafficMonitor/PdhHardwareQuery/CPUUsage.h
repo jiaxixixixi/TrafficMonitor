@@ -32,6 +32,8 @@ private:
 
 private:
 
+    bool baseline{};
+    int previousSource{-1};
     FILETIME m_preidleTime{};
     FILETIME m_prekernelTime{};
     FILETIME m_preuserTime{};

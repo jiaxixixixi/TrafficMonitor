@@ -4,6 +4,8 @@
 // GPU利用率监控类
 class CPdhGPUUsage : public CPdhQuery
 {
+    struct Engine { std::wstring key; double usage{}; };
+    std::vector<Engine> engines;
 public:
     CPdhGPUUsage();
     ~CPdhGPUUsage();

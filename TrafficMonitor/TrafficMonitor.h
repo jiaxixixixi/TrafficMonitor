@@ -21,6 +21,9 @@
 #include "DllFunctions.h"
 #include "StrTable.h"
 #include "PluginUpdateHelper.h"
+#include "UpdateHelper.h"
+#include <atomic>
+#include <future>
 #include "PluginInterface.h"
 
 // CTrafficMonitorApp:
@@ -120,10 +123,10 @@ public:
     int GetDpi() const { return m_dpi; }
     void SetDPI(int dpi) { m_dpi = dpi; }
 
-    void CheckUpdate(bool message);     //检查更新，如果message为true，则在检查时弹出提示信息
+    bool PollUpdates();
+    void CancelUpdates() { m_cancel_update.store(true); }
     void CheckUpdateInThread(bool message); //在后台线程中检查更新
     //启动时检查更新线程函数
-    static UINT CheckUpdateThreadFunc(LPVOID lpParam);
     static UINT InitOpenHardwareMonitorLibThreadFunc(LPVOID lpParam);
 
     bool SetAutoRun(bool auto_run, bool task_scheduler);
@@ -143,7 +146,7 @@ public:
 
     void AutoSelectNotifyIcon();
 
-    bool IsCheckingForUpdate() const { return m_checking_update; }      //是否正在检查更新
+    bool IsCheckingForUpdate() const { return m_updates.valid(); }
 
     void InitOpenHardwareLibInThread();     //开启一个后台线程初始化OpenHardwareMonitor
     void UpdateOpenHardwareMonitorEnableState();    //更新硬件监控的启用/禁用状态
@@ -174,7 +177,13 @@ private:
     bool m_exit_when_start_by_restart_manager{ true };      //如果程序被Windows重启管理器重新启动，则退出程序
     int m_dpi{ 96 };
 
-    bool m_checking_update{ false };        //是否正在检查更新
+    struct Updates {
+        CUpdateHelper host;
+        bool success{};
+    };
+    bool m_update_message{};
+    std::atomic_bool m_cancel_update{false};
+    std::future<Updates> m_updates;
 
     std::map<UINT, HICON> m_menu_icons;      //菜单图标资源。key是图标资源的ID，vlaue是图标的句柄
 

@@ -16,7 +16,7 @@ protected:
         std::wstring name;
         double value{};
     };
-    bool QueryValues(std::vector<CounterValueItem>& values);
+    bool QueryValues(std::vector<CounterValueItem>& values, bool includeInvalid = false);
 
 protected:
     std::vector<ULONGLONG> m_buffer;

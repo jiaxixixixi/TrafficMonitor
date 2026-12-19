@@ -24,9 +24,38 @@ CNetworkInfoDlg::CNetworkInfoDlg(vector<NetWorkConection>& adapters, MIB_IFROW* 
 
 CNetworkInfoDlg::~CNetworkInfoDlg()
 {
+    for (auto& job : m_lookup) if (job) job->cancel.store(true);
 }
 
-
+bool CNetworkInfoDlg::RefreshSelected()
+{
+    m_checked = GetTickCount64();
+    if (static_cast<size_t>(m_connection_selected) >= m_connections.size()) return false;
+    auto& adapter = m_connections[m_connection_selected];
+    if (!adapter.interfaceIndex || static_cast<size_t>(adapter.index) >= m_rows.size()) return false;
+    auto& previous = m_rows[adapter.index];
+    MIB_IFROW current{};
+    current.dwIndex = adapter.interfaceIndex;
+    NetWorkConection addresses;
+    if (::GetIfEntry(&current) == NO_ERROR && wcscmp(previous.wszName, current.wszName) == 0) {
+        vector<NetWorkConection> adapters;
+        CAdapterCommon::GetAdapterInfo(adapters);
+        for (const auto& candidate : adapters)
+            if (candidate.interfaceIndex == current.dwIndex) { addresses = candidate; break; }
+    } else {
+        current = previous;
+        current.dwSpeed = 0;
+        current.dwOperStatus = IF_OPER_STATUS_DISCONNECTED;
+    }
+    if (previous.dwOperStatus == current.dwOperStatus && previous.dwSpeed == current.dwSpeed &&
+        adapter.ip_address == addresses.ip_address && adapter.subnet_mask == addresses.subnet_mask &&
+        adapter.default_gateway == addresses.default_gateway) return false;
+    previous = current;
+    adapter.ip_address = addresses.ip_address;
+    adapter.subnet_mask = addresses.subnet_mask;
+    adapter.default_gateway = addresses.default_gateway;
+    return true;
+}
 void CNetworkInfoDlg::ShowInfo()
 {
     CString temp;
@@ -148,11 +177,11 @@ UINT CNetworkInfoDlg::GetInternetIPThreadFunc(LPVOID lpParam)
 {
     std::unique_ptr<std::shared_ptr<Lookup>> owner(static_cast<std::shared_ptr<Lookup>*>(lpParam));
     auto& result = **owner;
-    for (int n=0; n<2 && !result.cancel.load(); ++n) {
+    try {
         wstring ip,location;
-        CCommon::GetInternetIp2(ip,location,n!=0);
-        if (!ip.empty()) result.values[n] = location.empty() ? ip : ip + L" (" + location + L")";
-    }
+        if (!result.cancel.load()) CCommon::GetInternetIp2(ip, location, result.family != 0);
+        if (!ip.empty()) result.value = location.empty() ? ip : ip + L" (" + location + L")";
+    } catch (CException* ex) { ex->Delete(); } catch (...) {}
     result.ready.store(true);
     return 0;
 }
@@ -273,7 +302,7 @@ void CNetworkInfoDlg::OnNMRClickInfoList1(NMHDR* pNMHDR, LRESULT* pResult)
 
 void CNetworkInfoDlg::OnClose()
 {
-    if (m_lookup) m_lookup->cancel.store(true);
+    for (auto& job : m_lookup) if (job) job->cancel.store(true);
     CBaseDialog::OnClose();
 }
 
@@ -284,6 +313,7 @@ void CNetworkInfoDlg::OnBnClickedPreviousButton()
     if (m_connections.size() > 1 && m_connection_selected > 0)
     {
         m_connection_selected--;
+        RefreshSelected();
         ShowInfo();
     }
 }
@@ -295,6 +325,7 @@ void CNetworkInfoDlg::OnBnClickedNextButton()
     if (m_connections.size() > 1 && m_connection_selected < m_connections.size() - 1)
     {
         m_connection_selected++;
+        RefreshSelected();
         ShowInfo();
     }
 }
@@ -328,14 +359,13 @@ void CNetworkInfoDlg::OnTimer(UINT_PTR nIDEvent)
     if (nIDEvent == CONNECTION_DETAIL_TIMER)
     {
         GetProgramElapsedTime();
-        if (m_lookup && m_lookup->ready.load()) {
-            for (int n=0; n<2; ++n) {
-                const auto& value = m_lookup->values[n];
-                if (value.empty()) m_info_list.SetItemText(kIPv4Row+n,1,CCommon::LoadText(IDS_GET_FAILED));
-                else m_info_list.SetItemText(kIPv4Row+n,1,value.c_str());
-            }
-            m_ip_acquired = !m_lookup->values[0].empty() || !m_lookup->values[1].empty();
-            m_lookup.reset();
+        if (GetTickCount64() - m_checked >= 2000 && RefreshSelected()) ShowInfo();
+        for (int n=0; n<2; ++n) {
+            auto& job = m_lookup[n];
+            if (!job || !job->ready.load()) continue;
+            if (job->value.empty()) m_info_list.SetItemText(kIPv4Row+n, 1, CCommon::LoadText(IDS_GET_FAILED));
+            else m_info_list.SetItemText(kIPv4Row+n, 1, job->value.c_str());
+            job.reset();
         }
     }
 
@@ -363,15 +393,16 @@ void CNetworkInfoDlg::OnNMDblclkInfoList1(NMHDR* pNMHDR, LRESULT* pResult)
 {
     LPNMITEMACTIVATE pNMItemActivate = reinterpret_cast<LPNMITEMACTIVATE>(pNMHDR);
     // TODO: 在此添加控件通知处理程序代码
-    if (!m_lookup && !m_ip_acquired && (pNMItemActivate->iItem == kIPv4Row || pNMItemActivate->iItem == kIPv6Row))
-    {
-        m_info_list.SetItemText(kIPv4Row, 1, CCommon::LoadText(IDS_ACQUIRING, _T("...")));
-        m_info_list.SetItemText(kIPv6Row, 1, CCommon::LoadText(IDS_ACQUIRING, _T("...")));
-        m_lookup = std::make_shared<Lookup>();
-        auto* owner = new std::shared_ptr<Lookup>(m_lookup);
+    const auto n = pNMItemActivate->iItem - kIPv4Row;
+    if (n >= 0 && n < 2 && !m_lookup[n]) {
+        m_info_list.SetItemText(kIPv4Row+n, 1, CCommon::LoadText(IDS_ACQUIRING, _T("...")));
+        auto& job = m_lookup[n];
+        job = std::make_shared<Lookup>();
+        job->family = n;
+        auto* owner = new std::shared_ptr<Lookup>(job);
         if (!AfxBeginThread(GetInternetIPThreadFunc, owner)) {
             delete owner;
-            m_lookup->ready.store(true);
+            job->ready.store(true);
         }
     }
     *pResult = 0;

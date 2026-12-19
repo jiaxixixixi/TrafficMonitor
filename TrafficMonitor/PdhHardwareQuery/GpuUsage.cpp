@@ -25,19 +25,22 @@ bool CPdhGPUUsage::GetGpuUsage(double& usage)
             {
                 //获取所有类型的利用率
                 // Drop only the process prefix. Preserve adapter, physical GPU and engine number.
-                std::map<std::wstring_view, double> gpu_usage_map;
+                size_t used = 0;
+                double max_value = 0;
                 for (const auto& item : valueItems) {
                     std::wstring_view key(item.name);
-                    auto pos = key.find(L"luid_");
+                    const auto pos = key.find(L"luid_");
                     if (pos != std::wstring_view::npos) key.remove_prefix(pos);
-                    gpu_usage_map[key] += item.value;
-                }
-                //查找所有类型中最大的值作为总利用率（同Windows任务管理器的处理）
-                double max_value = 0;
-                for (const auto& item : gpu_usage_map)
-                {
-                    if (item.second > max_value)
-                        max_value = item.second;
+                    size_t i = 0;
+                    while (i < used && std::wstring_view(engines[i].key) != key) ++i;
+                    if (i == used) {
+                        if (used == engines.size()) engines.emplace_back();
+                        engines[i].key.assign(key.data(), key.size());
+                        engines[i].usage = 0;
+                        ++used;
+                    }
+                    engines[i].usage += item.value;
+                    max_value = (std::max)(max_value, engines[i].usage);
                 }
 
                 usage = std::clamp(max_value, 0.0, 100.0);

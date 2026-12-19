@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "PdhQuery.h"
+#include <limits>
 
 CPdhQuery::CPdhQuery(LPCTSTR _fullCounterPath)
     : fullCounterPath(_fullCounterPath)
@@ -62,7 +63,7 @@ bool CPdhQuery::QueryValue(double& value)
     return true;
 }
 
-bool CPdhQuery::QueryValues(std::vector<CounterValueItem>& values)
+bool CPdhQuery::QueryValues(std::vector<CounterValueItem>& values, bool includeInvalid)
 {
     if (!isInitialized || PdhCollectQueryData(query) != ERROR_SUCCESS) return false;
     for (int attempt=0; attempt<3; ++attempt) {
@@ -78,10 +79,11 @@ bool CPdhQuery::QueryValues(std::vector<CounterValueItem>& values)
         size_t used=0;
         for (DWORD i=0; i<count; ++i) {
             const auto& v = items[i].FmtValue;
-            if (!items[i].szName || (v.CStatus != PDH_CSTATUS_VALID_DATA && v.CStatus != PDH_CSTATUS_NEW_DATA)) continue;
+            const bool valid = v.CStatus == PDH_CSTATUS_VALID_DATA || v.CStatus == PDH_CSTATUS_NEW_DATA;
+            if (!items[i].szName || (!valid && !includeInvalid)) continue;
             if (used == values.size()) values.emplace_back();
             values[used].name = items[i].szName;
-            values[used++].value = v.doubleValue;
+            values[used++].value = valid ? v.doubleValue : std::numeric_limits<double>::quiet_NaN();
         }
         values.resize(used);
         return used != 0;

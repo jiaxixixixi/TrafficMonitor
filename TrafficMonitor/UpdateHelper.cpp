@@ -1,82 +1,43 @@
 #include "stdafx.h"
 #include "UpdateHelper.h"
 #include "Common.h"
-#include "tinyxml2/tinyxml2.h"
+#include "PluginUpdateHelper.h"
 
-#include <array>
-#include <charconv>
-#include <optional>
-#include <string_view>
-
-namespace
+namespace {
+bool ValidTag(const std::wstring& tag)
 {
-    constexpr char CurrentRelease[] = TM_RELEASE_VERSION;
-    constexpr wchar_t ReleaseFeed[] = L"https://github.com/jiaxixixixi/TrafficMonitor/releases.atom";
-    constexpr std::string_view ReleasePage = "https://github.com/jiaxixixixi/TrafficMonitor/releases/tag/";
-    using ReleaseVersion = std::array<unsigned int, 3>;
-
-    // Stable builds follow exact major.minor.patch tags, ignoring prereleases.
-    std::optional<ReleaseVersion> ParseReleaseVersion(std::string_view tag)
-    {
-        ReleaseVersion version{};
-        for (size_t i = 0; i < version.size(); ++i)
-        {
-            const bool final = i + 1 == version.size();
-            const auto end = final ? tag.size() : tag.find('.');
-            if (end == 0 || end == std::string_view::npos || (end > 1 && tag.front() == '0'))
-                return std::nullopt;
-            const auto* last = tag.data() + end;
-            const auto result = std::from_chars(tag.data(), last, version[i]);
-            if (result.ec != std::errc{} || result.ptr != last)
-                return std::nullopt;
-            if (!final)
-                tag.remove_prefix(end + 1);
-        }
-        return version;
+    size_t pos = !tag.empty() && (tag.front() == L'v' || tag.front() == L'V') ? 1 : 0;
+    for (int part = 1; part <= 4; ++part) {
+        const auto start = pos;
+        while (pos < tag.size() && tag[pos] >= L'0' && tag[pos] <= L'9') ++pos;
+        if (pos == start || pos - start > 9 || (pos - start > 1 && tag[start] == L'0')) return false;
+        if (pos == tag.size()) return part >= 3;
+        if (tag[pos++] != L'.') return false;
     }
+    return false;
+}
 }
 
 bool CUpdateHelper::CheckForUpdate()
 {
-    m_version.clear();
-    m_release_url.clear();
-    m_has_newer_release = false;
-
-    std::string feed_data;
-    if (!CCommon::GetURL(ReleaseFeed, feed_data, L"TrafficMonitor/" VERSION))
-        return false;
-
-    tinyxml2::XMLDocument document;
-    if (document.Parse(feed_data.data(), feed_data.size()) != tinyxml2::XML_SUCCESS)
-        return false;
-    const auto* feed = document.FirstChildElement("feed");
-    const auto current = ParseReleaseVersion(CurrentRelease);
-    if (feed == nullptr || !current)
-        return false;
-
-    std::optional<ReleaseVersion> newest;
-    for (const auto* entry = feed->FirstChildElement("entry"); entry; entry = entry->NextSiblingElement("entry"))
-    {
-        for (const auto* link = entry->FirstChildElement("link"); link; link = link->NextSiblingElement("link"))
-        {
-            const char* href = link->Attribute("href");
-            if (!link->Attribute("rel", "alternate") || href == nullptr)
-                continue;
-            const std::string_view url(href);
-            if (url.substr(0, ReleasePage.size()) != ReleasePage)
-                continue;
-            const auto tag = url.substr(ReleasePage.size());
-            const auto version = ParseReleaseVersion(tag);
-            if (version && (!newest || *version > *newest))
-            {
-                newest = version;
-                m_version.assign(tag.begin(), tag.end());
-                m_release_url.assign(url.begin(), url.end());
-            }
-        }
+    std::wstring body;
+    if (!CCommon::GetURL(L"https://api.github.com/repos/jiaxixixixi/TrafficMonitor/releases/latest",
+                         body, true, L"TrafficMonitor/" VERSION)) return false;
+    m_version = CCommon::GetJsonValueSimple(body, L"tag_name");
+    if (!ValidTag(m_version)) return false;
+    m_release_url = L"https://github.com/jiaxixixixi/TrafficMonitor/releases/tag/" + m_version;
+    m_has_newer_release = PluginVersion(std::string(TM_RELEASE_VERSION)) < PluginVersion(m_version);
+    // Only consume numeric companion versions. No credentials, external links or executable content.
+    const auto notes = body.find(L"\"body\"");
+    for (auto& item : companions) {
+        const std::wstring marker = L"[TM:" + item.first + L"=";
+        const auto found = body.find(marker, notes);
+        if (found == std::wstring::npos) continue;
+        const auto start = found + marker.size();
+        const auto end = body.find(L']', start);
+        if (end == std::wstring::npos || end - start > 40) continue;
+        const auto tag = body.substr(start, end - start);
+        if (ValidTag(tag)) item.second = tag;
     }
-    if (!newest)
-        return false;
-    m_has_newer_release = *newest > *current;
     return true;
 }

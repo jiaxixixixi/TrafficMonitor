@@ -1,8 +1,6 @@
 ﻿#include "stdafx.h"
 #include "PluginUpdateHelper.h"
 #include "Common.h"
-#include "TrafficMonitor.h"
-#include "TinyXml2Helper.h"
 
 static void VersionFromString(const std::string& version_str, std::vector<int>& versions)
 {
@@ -86,43 +84,21 @@ int PluginVersion::GetSubVersion(size_t index) const
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////
-bool CPluginUpdateHelper::CheckForUpdate()
+void CPluginUpdateHelper::Store(const std::wstring& file, const std::wstring& tag)
 {
-    m_latest_versions.clear();
-    std::wstring url;
-    //更新源为Gitee
-    if (theApp.m_general_data.update_source == 1)
-        url = L"https://gitee.com/zhongyang219/TrafficMonitorPlugins/raw/main/plugins_version.xml";
-    //更新源为Github
-    else
-        url = L"https://raw.githubusercontent.com/zhongyang219/TrafficMonitorPlugins/main/plugins_version.xml";
-
-    //获取url内容
-    std::string version_info;
-    if (CCommon::GetURL(url, version_info))
-    {
-        //解析xml，获取版本信息
-        tinyxml2::XMLDocument doc;
-        doc.Parse(version_info.c_str(), version_info.size());
-        //遍历插件版本
-        CTinyXml2Helper::IterateChildNode(doc.RootElement(), [&](tinyxml2::XMLElement* ele) {
-            std::wstring file_name = CCommon::StrToUnicode(CTinyXml2Helper::ElementAttribute(ele, "file_name"));
-            std::string plugin_version(CTinyXml2Helper::ElementAttribute(ele, "version"));
-            PluginVersion version(plugin_version);
-            m_latest_versions.emplace(file_name, version);
-        });
-        return true;
-    }
-    return false;
+    auto& entry = m_latest_versions[file];
+    entry.failed = tag.empty();
+    if (entry.failed) return;
+    entry.version = PluginVersion(tag);
+    SYSTEMTIME now{};
+    GetLocalTime(&now);
+    wchar_t text[32]{};
+    swprintf_s(text, L"%04u-%02u-%02u %02u:%02u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute);
+    entry.checked = text;
 }
 
-const PluginVersion& CPluginUpdateHelper::GetPluginLatestVersions(const std::wstring& file_name) const
+CPluginUpdateHelper::Entry CPluginUpdateHelper::GetPluginLatestVersions(const std::wstring& file) const
 {
-    auto iter = m_latest_versions.find(file_name);
-    if (iter != m_latest_versions.end())
-    {
-        return iter->second;
-    }
-    static PluginVersion empty_version;
-    return empty_version;
+    auto it = m_latest_versions.find(file);
+    return it == m_latest_versions.end() ? Entry{} : it->second;
 }

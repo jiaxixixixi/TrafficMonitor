@@ -24,12 +24,13 @@ private:
 class CPluginUpdateHelper
 {
 public:
-    bool CheckForUpdate();
-
-    //获取一个插件的最新版本
-    const PluginVersion& GetPluginLatestVersions(const std::wstring& file_name) const;
-
+    struct Entry {
+        PluginVersion version;
+        std::wstring checked;
+        bool failed{};
+    };
+    void Store(const std::wstring& file, const std::wstring& tag);
+    Entry GetPluginLatestVersions(const std::wstring& file) const;
 private:
-    std::map<std::wstring, PluginVersion> m_latest_versions;    //在线获取到的每个插件的最新版本信息
+    std::map<std::wstring, Entry> m_latest_versions;
 };
-
