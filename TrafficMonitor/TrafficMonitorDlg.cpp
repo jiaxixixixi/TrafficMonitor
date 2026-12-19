@@ -624,11 +624,8 @@ void CTrafficMonitorDlg::PublishSelection()
 {
     std::lock_guard<std::mutex> lock(m_network_lock);
     m_selected_interfaces.clear();
-    m_known_interfaces.clear();
     m_auto_network = theApp.m_cfg_data.m_auto_select;
     if (!m_pIfTable) return;
-    for (DWORD i=0; i<m_pIfTable->dwNumEntries; ++i)
-        m_known_interfaces.push_back(m_pIfTable->table[i].dwIndex);
     for (size_t i=0; i<m_connections.size(); ++i) {
         if (!theApp.m_cfg_data.m_select_all && i != static_cast<size_t>(m_connection_selected)) continue;
         const auto row = GetConnectIfTable(static_cast<int>(i));
@@ -643,22 +640,35 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     PMIB_IF_TABLE2 raw = nullptr;
     unsigned flags = 0;
     ULONGLONG down = 0, up = 0;
+    NetworkReading reading{};
+    {
+        std::lock_guard<std::mutex> lock(m_network_lock);
+        reading = m_network_reading;
+    }
+    reading.received = reading.sent = 0;
     const auto now = GetTickCount64();
     if (GetIfTable2(&raw) == NO_ERROR && raw) {
         std::unique_ptr<MIB_IF_TABLE2, decltype(&FreeMibTable)> table(raw, &FreeMibTable);
-        vector<NetCounters> next;
+        auto& next = m_next_network;
+        next.clear();
         {
             std::lock_guard<std::mutex> lock(m_network_lock);
             next.reserve(m_selected_interfaces.size());
-            const bool check = now - m_last_topology_check >= 3000;
-            if (check) {
+            // Compare snapshots from the same API. The legacy UI table
+            // can omit interfaces returned by GetIfTable2.
+            if (!m_last_topology_check || now - m_last_topology_check >= 3000) {
+                const bool initialized = m_last_topology_check != 0;
                 m_last_topology_check = now;
-                if (raw->NumEntries != m_known_interfaces.size()) flags |= 1;
+                vector<ULONGLONG> current;
+                current.reserve(raw->NumEntries);
+                for (ULONG i=0; i<raw->NumEntries; ++i)
+                    current.push_back(raw->Table[i].InterfaceLuid.Value);
+                std::sort(current.begin(), current.end());
+                if (initialized && current != m_known_interfaces) flags |= 1;
+                m_known_interfaces.swap(current);
             }
             for (ULONG i=0; i<raw->NumEntries; ++i) {
                 const auto& row = raw->Table[i];
-                if (check && std::find(m_known_interfaces.begin(),m_known_interfaces.end(),row.InterfaceIndex)==m_known_interfaces.end())
-                    flags |= 1;
                 if (std::find(m_selected_interfaces.begin(),m_selected_interfaces.end(),row.InterfaceIndex)==m_selected_interfaces.end()) continue;
                 const NetCounters fresh{row.InterfaceLuid.Value, row.InOctets, row.OutOctets};
                 for (const auto& old : m_last_network) {
@@ -677,23 +687,25 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         }
         if (!m_network_tick || now > m_network_tick) {
             const ULONGLONG delta = m_network_tick ? now - m_network_tick : 1;
-            theApp.m_in_speed = down * 1000 / delta;
-            theApp.m_out_speed = up * 1000 / delta;
+            reading.received = down * 1000 / delta;
+            reading.sent = up * 1000 / delta;
             m_network_tick = now;
             m_last_network.swap(next);
         } else down = up = 0;
-    } else {
-        theApp.m_in_speed = theApp.m_out_speed = 0;
     }
     SYSTEMTIME date{};
     GetLocalTime(&date);
     const DWORD key = date.wYear * 10000u + date.wMonth * 100u + date.wDay;
     if (key != m_usage_date) {
         m_usage_date = key;
-        theApp.m_today_up_traffic = theApp.m_today_down_traffic = 0;
+        reading.todayUp = reading.todayDown = 0;
     }
-    theApp.m_today_up_traffic += up;
-    theApp.m_today_down_traffic += down;
+    reading.todayUp += up;
+    reading.todayDown += down;
+    {
+        std::lock_guard<std::mutex> lock(m_network_lock);
+        m_network_reading = reading;
+    }
 
     bool lite_version = false;
 #ifdef WITHOUT_TEMPERATURE
@@ -871,9 +883,9 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
         if (plugin_info.plugin != nullptr)
         {
             plugin_info.plugin->DataRequired();
-            ITMPlugin::MonitorInfo monitor_info;
-            monitor_info.up_speed = theApp.m_out_speed;
-            monitor_info.down_speed = theApp.m_in_speed;
+            ITMPlugin::MonitorInfo monitor_info{};
+            monitor_info.up_speed = reading.sent;
+            monitor_info.down_speed = reading.received;
             monitor_info.cpu_usage = theApp.m_cpu_usage;
             monitor_info.memory_usage = theApp.m_memory_usage;
             monitor_info.gpu_usage = theApp.m_gpu_usage;
@@ -1543,6 +1555,13 @@ afx_msg LRESULT CTrafficMonitorDlg::OnTaskbarWndClosed(WPARAM wParam, LPARAM lPa
 afx_msg LRESULT CTrafficMonitorDlg::OnMonitorInfoUpdated(WPARAM wParam, LPARAM lParam)
 {
     if (!m_monitor_thread_started) return 0;
+    {
+        std::lock_guard<std::mutex> lock(m_network_lock);
+        theApp.m_in_speed = m_network_reading.received;
+        theApp.m_out_speed = m_network_reading.sent;
+        theApp.m_today_up_traffic = m_network_reading.todayUp;
+        theApp.m_today_down_traffic = m_network_reading.todayDown;
+    }
     if (wParam & 1) IniConnection();
     else if ((wParam & 2) && theApp.m_cfg_data.m_auto_select) {
         for (DWORD i=0; m_pIfTable && i<m_pIfTable->dwNumEntries; ++i) {

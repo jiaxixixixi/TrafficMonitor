@@ -56,8 +56,11 @@ protected:
     struct NetCounters { ULONGLONG id, incoming, outgoing; };
     std::mutex m_network_lock;
     vector<DWORD> m_selected_interfaces;
-    vector<DWORD> m_known_interfaces;
-    vector<NetCounters> m_last_network;
+    vector<ULONGLONG> m_known_interfaces;
+    struct NetworkReading {
+        ULONGLONG received{}, sent{}, todayUp{}, todayDown{};
+    } m_network_reading;
+    vector<NetCounters> m_last_network, m_next_network;
     ULONGLONG m_network_tick{}, m_last_active{}, m_last_topology_check{};
     DWORD m_usage_date{};
     bool m_auto_network{};

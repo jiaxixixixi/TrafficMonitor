@@ -33,7 +33,7 @@ The 48 px and 160 px layouts were tested on both sides in Windows 11 build 26300
 
 # TrafficMonitor Introduction
 
-TrafficMonitor displays network speed, CPU and memory usage in the Windows taskbar. It supports hardware monitoring, plugins and historical traffic statistics.
+TrafficMonitor displays network speed, CPU and memory usage in the Windows taskbar. It supports hardware monitoring and plugins.
 
 # Related Links
 
@@ -81,7 +81,7 @@ Note: Since version 1.86, the TrafficMonitor Lite version also provides monitori
 * If multiple network adapters are available, users can automatically or manually select networks to connect 
 * Display network connection details
 * Support embedded display in taskbar
-* Historical traffic statistics
+* In-memory traffic totals since startup or local midnight, whichever is later
 * Hardware information monitoring
 * Plug-in system
 
