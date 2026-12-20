@@ -80,7 +80,6 @@ using std::ofstream;
 //#define LOG_PATH _T(".\\error.log")
 #define MAX_RESTART_CNT 10      //最大重新初始化次数
 
-#define WM_PLUGIN_VERSIONS_READY (WM_APP + 103)
 #define STOP_POLL_TIMER 1242
 #define MAIN_TIMER 1234         //主定时器的ID
 #define DELAY_TIMER 1235        //延时定时器ID
@@ -97,7 +96,7 @@ using std::ofstream;
 #define APP_NAME _T("TrafficMonitor")
 #define TASKBAR_WINDOW_NAME _T("TrafficMonitorTaskbarWindow")
 #define APP_CLASS_NAME _T("TrafficMonitor_r7XZaS4p") //后台控制器的窗口类名
-#define TM_RELEASE_VERSION "2.0.10"
+#define TM_RELEASE_VERSION "2.0.11"
 #define VERSION _T(TM_RELEASE_VERSION)
 #define COPYRITE_YEAR L"2017-2026"
 

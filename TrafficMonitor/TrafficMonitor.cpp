@@ -448,16 +448,11 @@ void CTrafficMonitorApp::CheckUpdateInThread(bool message)
         return;
     }
     m_update_message = message;
-    Updates pending;
-    for (const auto& plugin : m_plugins.GetPlugins()) {
-        if (!plugin.plugin) continue;
-        const auto file = plugin.file_path.substr(plugin.file_path.find_last_of(L"\\/") + 1);
-        pending.host.companions.emplace(file, L"");
-    }
     try {
-        m_updates = std::async(std::launch::async, [this, pending]() mutable {
-            if (!m_cancel_update.load()) pending.success = pending.host.CheckForUpdate();
-            return pending;
+        m_updates = std::async(std::launch::async, [this] {
+            UpdateResult result;
+            if (!m_cancel_update.load()) result.success = result.host.CheckForUpdate();
+            return result;
         });
     } catch (...) {
         if (message) AfxMessageBox(CCommon::LoadText(IDS_CHECK_UPDATE_FAILD), MB_OK | MB_ICONWARNING);
@@ -468,48 +463,18 @@ bool CTrafficMonitorApp::PollUpdates()
 {
     if (!m_updates.valid()) return true;
     if (m_updates.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) return false;
-    Updates update;
+    UpdateResult update;
     try { update = m_updates.get(); } catch (...) { update.success = false; }
     if (m_cancel_update.load()) return true;
-    CString failed;
-    if (!update.success) failed = L"TrafficMonitor";
-    for (const auto& row : update.host.companions) {
-        if (row.second.empty() && m_plugin_update.GetPluginLatestVersions(row.first).checked.empty()) continue;
-        m_plugin_update.Store(row.first, row.second);
-        if (update.success && row.second.empty()) {
-            if (!failed.IsEmpty()) failed += L", ";
-            failed += row.first.c_str();
-        }
-    }
-    const auto& windows = CBaseDialog::AllUniqueHandels();
-    const auto manager = windows.find(L"PluginManagerDlg");
-    if (manager != windows.end() && manager->second)
-        ::PostMessage(manager->second, WM_PLUGIN_VERSIONS_READY, 0, 0);
-    CString newerPlugins;
-    if (m_update_message) {
-        for (const auto& plugin : m_plugins.GetPlugins()) {
-            const auto file = plugin.file_path.substr(plugin.file_path.find_last_of(L"\\/") + 1);
-            auto found = update.host.companions.find(file);
-            if (found == update.host.companions.end() || found->second.empty()) continue;
-            if (PluginVersion(plugin.Property(ITMPlugin::TMI_VERSION)) < PluginVersion(found->second)) {
-                newerPlugins += file.c_str();
-                newerPlugins += L"   ";
-                newerPlugins += CCommon::LoadTextFormat(IDS_PLUGIN_NEW_VERSION_INFO, {found->second});
-                newerPlugins += L"\r\n";
-            }
-        }
-    }
-    const bool manual = m_update_message;
-    if (manual && !failed.IsEmpty())
-        newerPlugins += CCommon::LoadText(IDS_CHECK_UPDATE_FAILD) + L"\r\n" + failed;
-    if (!newerPlugins.IsEmpty())
-        AfxMessageBox(newerPlugins, MB_OK | (failed.IsEmpty() ? MB_ICONINFORMATION : MB_ICONWARNING));
-    if (update.success && update.host.HasNewerRelease()) {
+    if (!update.success) {
+        if (m_update_message)
+            AfxMessageBox(CCommon::LoadText(IDS_CHECK_UPDATE_FAILD), MB_OK | MB_ICONWARNING);
+    } else if (update.host.HasNewerRelease()) {
         CString info;
         info.Format(CCommon::LoadText(IDS_UPDATE_AVLIABLE), update.host.GetVersion().c_str());
         if (AfxMessageBox(info, MB_YESNO | MB_ICONQUESTION) == IDYES)
             ShellExecute(nullptr, L"open", update.host.GetReleaseUrl().c_str(), nullptr, nullptr, SW_SHOW);
-    } else if (manual && newerPlugins.IsEmpty()) {
+    } else if (m_update_message) {
         AfxMessageBox(CCommon::LoadText(IDS_ALREADY_UPDATED), MB_OK | MB_ICONINFORMATION);
     }
     return true;

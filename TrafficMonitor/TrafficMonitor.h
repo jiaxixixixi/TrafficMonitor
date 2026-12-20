@@ -20,7 +20,6 @@
 #include "TaskBarDlgDrawCommon.h"
 #include "DllFunctions.h"
 #include "StrTable.h"
-#include "PluginUpdateHelper.h"
 #include "UpdateHelper.h"
 #include <atomic>
 #include <future>
@@ -90,7 +89,6 @@ public:
     CPluginManager m_plugins;
     CDllFunctions m_dll_functions;
     CStrTable m_str_table;
-    CPluginUpdateHelper m_plugin_update;
 
     CMenu m_tray_menu;
     CMenu m_taskbar_menu;       //任务栏窗口右键菜单
@@ -146,7 +144,6 @@ public:
 
     void AutoSelectNotifyIcon();
 
-    bool IsCheckingForUpdate() const { return m_updates.valid(); }
 
     void InitOpenHardwareLibInThread();     //开启一个后台线程初始化OpenHardwareMonitor
     void UpdateOpenHardwareMonitorEnableState();    //更新硬件监控的启用/禁用状态
@@ -177,13 +174,13 @@ private:
     bool m_exit_when_start_by_restart_manager{ true };      //如果程序被Windows重启管理器重新启动，则退出程序
     int m_dpi{ 96 };
 
-    struct Updates {
+    struct UpdateResult {
         CUpdateHelper host;
         bool success{};
     };
     bool m_update_message{};
     std::atomic_bool m_cancel_update{false};
-    std::future<Updates> m_updates;
+    std::future<UpdateResult> m_updates;
 
     std::map<UINT, HICON> m_menu_icons;      //菜单图标资源。key是图标资源的ID，vlaue是图标的句柄
 

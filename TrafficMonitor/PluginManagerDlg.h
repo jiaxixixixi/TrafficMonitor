@@ -30,7 +30,6 @@ private:
 protected:
     virtual void DoDataExchange(CDataExchange* pDX);    // DDX/DDV 支持
     void EnableControl();
-    afx_msg LRESULT RefreshVersions(WPARAM, LPARAM);
     bool IsSelectedValid();
     bool IsSelectedPluginEnable();     //选中插件是否可用
 
