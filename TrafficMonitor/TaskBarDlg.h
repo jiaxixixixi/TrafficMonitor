@@ -202,6 +202,7 @@ public:
     void SetTextFont();
     void ApplySettings();
     void MarkGraphSample() { m_graph_sample_due = true; }
+    ULONGLONG m_last_tip_prepare{};
     bool m_graph_sample_due{true};
     bool LayoutChanged();
     void CalculateWindowSize();		//计算窗口每部分的大小，及各个部分的宽度。窗口大小保存到m_window_width和m_window_height中，各部分宽度保存到m_item_widths中，各部分的矩形区域保存到m_item_rects中

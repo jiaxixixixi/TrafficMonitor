@@ -884,8 +884,11 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     {
         std::lock_guard<std::mutex> lock(m_network_lock);
         m_latest = sample;
+        m_pending_flags |= flags;
+        // PostMessage never waits for the receiver. Retry failed posts next tick.
+        if (!m_update_posted)
+            m_update_posted = PostMessage(WM_MONITOR_INFO_UPDATED, 0) != FALSE;
     }
-    PostMessage(WM_MONITOR_INFO_UPDATED, flags);
 }
 
 UINT CTrafficMonitorDlg::MonitorThreadCallback(LPVOID dwUser)
@@ -1510,6 +1513,9 @@ afx_msg LRESULT CTrafficMonitorDlg::OnMonitorInfoUpdated(WPARAM wParam, LPARAM l
     {
         std::lock_guard<std::mutex> lock(m_network_lock);
         sample = m_latest;
+        wParam = m_pending_flags;
+        m_pending_flags = 0;
+        m_update_posted = false;
     }
     if (m_closing) return 0;
     if (wParam & 1) IniConnection();

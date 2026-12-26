@@ -149,8 +149,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 2,0,11,0
- PRODUCTVERSION 2,0,11,0
+ FILEVERSION 2,0,12,0
+ PRODUCTVERSION 2,0,12,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -167,12 +167,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "By ZhongYang"
             VALUE "FileDescription", "Traffic Monitor"
-            VALUE "FileVersion", "2.0.11"
+            VALUE "FileVersion", "2.0.12"
             VALUE "InternalName", "TrafficMonitor.exe"
             VALUE "LegalCopyright", "By ZhongYang. All rights reserved."
             VALUE "OriginalFilename", "TrafficMonitor.exe"
             VALUE "ProductName", "TrafficMonitor"
-            VALUE "ProductVersion", "2.0.11"
+            VALUE "ProductVersion", "2.0.12"
         END
     END
     BLOCK "VarFileInfo"

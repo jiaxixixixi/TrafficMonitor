@@ -1150,7 +1150,7 @@ void CTaskBarDlg::UpdateToolTips()
     }
     if (m_rounded_tip.GetSafeHwnd() != nullptr && m_rounded_tip.IsWindowVisible())
         ShowRoundedTooltip();
-    else if (m_tool_tips.GetSafeHwnd() != nullptr)
+    else if (m_tool_tips.GetSafeHwnd() != nullptr && m_tool_tips.IsWindowVisible())
         m_tool_tips.UpdateTipText(GetMouseTipsInfo(), this);
 }
 
@@ -1364,6 +1364,11 @@ BOOL CTaskBarDlg::PreTranslateMessage(MSG* pMsg)
         pMsg->message == WM_LBUTTONUP ||
         pMsg->message == WM_MOUSEMOVE))
     {
+        if (pMsg->message == WM_MOUSEMOVE && !m_tool_tips.IsWindowVisible() &&
+            GetTickCount64() - m_last_tip_prepare >= 250) {
+            m_last_tip_prepare = GetTickCount64();
+            m_tool_tips.UpdateTipText(GetMouseTipsInfo(), this);
+        }
         m_tool_tips.RelayEvent(pMsg);
     }
 

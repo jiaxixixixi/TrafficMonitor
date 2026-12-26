@@ -85,6 +85,8 @@ protected:
         int m_gpu_usage{ -1 };
         int m_hdd_usage{ -1 };
     } m_latest;
+    unsigned m_pending_flags{};
+    bool m_update_posted{};
     vector<NetCounters> m_last_network, m_next_network;
     ULONGLONG m_network_tick{}, m_last_topology_check{};
     unsigned m_selection_generation{}, m_challenge_count{};
