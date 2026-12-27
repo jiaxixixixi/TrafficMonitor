@@ -13,7 +13,6 @@ namespace DarkUi
 {
     inline constexpr COLORREF Background = RGB(32, 32, 32);
     inline constexpr COLORREF Field = RGB(43, 43, 43);
-    inline constexpr COLORREF TooltipBackground = RGB(51, 51, 51);
     inline constexpr COLORREF Hover = RGB(57, 57, 57);
     inline constexpr COLORREF Border = RGB(89, 89, 89);
     inline constexpr COLORREF Text = RGB(241, 241, 241);
@@ -117,7 +116,7 @@ namespace DarkUi
         return static_cast<BYTE>((covered * 255 + 8) / 16);
     }
 
-    inline bool TooltipAcrylic(HWND popup)
+    inline bool TooltipAcrylic(HWND popup, bool dark)
     {
         constexpr auto marker = L"TrafficMonitor.TooltipGlass";
         if (::IsWindowVisible(popup))
@@ -138,7 +137,7 @@ namespace DarkUi
             && ::SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0)
             && !(hc.dwFlags & HCF_HIGHCONTRASTON);
         // WCA_ACCENT_POLICY: acrylic blur behind the per-pixel text layer.
-        Policy policy{ 4, 0, 0xAA191714u, 0 };
+        Policy policy{ 4, 0, dark ? 0xAA191714u : 0xB8F7F7F7u, 0 };
         Attribute attr{ 19, &policy, sizeof(policy) };
         if (enabled && set(popup, &attr) &&
             ::SetPropW(popup, marker, reinterpret_cast<HANDLE>(static_cast<INT_PTR>(1))))
@@ -213,48 +212,72 @@ namespace DarkUi
         if (previous == nullptr)
             return false;
         const RECT surface{ 0, 0, width, height };
-        const bool glass = TooltipAcrylic(popup);
-        const CBrush background(glass ? RGB(0, 0, 0) : TooltipBackground);
+        // Read the plugin's app theme once per hover, not on each sample.
+        constexpr auto light_key = L"TrafficMonitor.TooltipLight";
+        if (!::IsWindowVisible(popup))
+        {
+            DWORD light = 1, bytes = sizeof(light);
+            ::RegGetValueW(HKEY_CURRENT_USER,
+                L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &bytes);
+            if (light)
+                ::SetPropW(popup, light_key, reinterpret_cast<HANDLE>(static_cast<INT_PTR>(1)));
+            else
+                ::RemovePropW(popup, light_key);
+        }
+        const bool dark = !::GetPropW(popup, light_key);
+        const bool glass = TooltipAcrylic(popup, dark);
+        // White on black gives a coverage mask, independent of the theme.
+        const CBrush background(RGB(0, 0, 0));
         ::FillRect(dc, &surface, static_cast<HBRUSH>(background.GetSafeHandle()));
 
         RECT client{ horizontal_margin, vertical_margin, width - horizontal_margin, height - vertical_margin };
         const auto selected_font = ::SelectObject(dc,
             font.GetSafeHandle() != nullptr ? font.GetSafeHandle() : ::GetStockObject(DEFAULT_GUI_FONT));
         ::SetBkMode(dc, TRANSPARENT);
-        ::SetTextColor(dc, Text);
+        ::SetTextColor(dc, RGB(255, 255, 255));
         ::DrawTextW(dc, text.GetString(), text.GetLength(), &client, format);
         if (selected_font != nullptr)
             ::SelectObject(dc, selected_font);
         ::GdiFlush();
 
         auto* pixels = static_cast<DWORD*>(bits);
-        const int radius = (std::min)({ Scale(window, 6), width / 2, height / 2 });
+        const int radius = (std::min)({ Scale(window, 8), width / 2, height / 2 });
+        const int stroke = (std::max)(1, Scale(window, 1));
+        // Premultiplied ARGB: match PopupAcrylic::Finish and Ink.
+        const DWORD panel = glass ? (dark ? 0x44060707u : 0x33313131u)
+                                  : (dark ? 0xff242424u : 0xfff7f7f7u);
+        const DWORD ink = dark ? 0xffcdd0d5u : 0xff1b1b1bu;
+        const DWORD edge = dark ? 0xff44484au : 0xffd2d2d2u;
         for (int y = 0; y < height; ++y)
         {
             for (int x = 0; x < width; ++x)
             {
                 DWORD& pixel = pixels[static_cast<size_t>(y) * width + x];
-                const DWORD alpha = TooltipCoverage(x, y, width, height, radius);
-                if (glass)
+                const int dx = (std::min)(x, width - 1 - x);
+                const int dy = (std::min)(y, height - 1 - y);
+                if (dx < stroke || dy < stroke || (dx < radius && dy < radius))
                 {
-                    // GDI on black already gives premultiplied glyph channels.
-                    const DWORD r = (pixel >> 16) & 255, g = (pixel >> 8) & 255, b = pixel & 255;
-                    const DWORD ink = (std::min)(255uL, (std::max)({ r, g, b }) * 255 / GetRValue(Text));
-                    const DWORD tint = (255 - ink) * 96 / 255;
-                    const DWORD shade = tint * 27 / 255;
-                    pixel = (((ink + tint) * alpha / 255) << 24)
-                        | (((r + shade) * alpha / 255) << 16)
-                        | (((g + shade) * alpha / 255) << 8)
-                        | ((b + shade) * alpha / 255);
+                    const DWORD outer = TooltipCoverage(x, y, width, height, radius);
+                    const DWORD inner = dx < stroke || dy < stroke ? 0 :
+                        TooltipCoverage(x - stroke, y - stroke, width - 2 * stroke,
+                            height - 2 * stroke, radius - stroke);
+                    // Inner and outer arcs are concentric. Only the ring is opaque.
+                    pixel = 0;
+                    for (int shift = 0; shift <= 24; shift += 8)
+                        pixel |= (((((edge >> shift) & 255) * (outer - inner)
+                            + ((panel >> shift) & 255) * inner + 127) / 255) << shift);
+                    continue;
                 }
-                else if (alpha == 255)
-                    pixel |= 0xff000000;
-                else
+                const DWORD mask = ((pixel & 255) + 2 * ((pixel >> 8) & 255)
+                    + ((pixel >> 16) & 255) + 2) / 4;
+                pixel = mask == 0 ? panel : ink;
+                if (mask && mask < 255)
                 {
-                    const DWORD red = ((pixel >> 16) & 0xff) * alpha / 255;
-                    const DWORD green = ((pixel >> 8) & 0xff) * alpha / 255;
-                    const DWORD blue = (pixel & 0xff) * alpha / 255;
-                    pixel = (alpha << 24) | (red << 16) | (green << 8) | blue;
+                    pixel = 0;
+                    for (int shift = 0; shift <= 24; shift += 8)
+                        pixel |= (((((ink >> shift) & 255) * mask
+                            + ((panel >> shift) & 255) * (255 - mask) + 127) / 255) << shift);
                 }
             }
         }
@@ -276,8 +299,18 @@ namespace DarkUi
         SIZE size{ width, height };
         POINT source{};
         BLENDFUNCTION blend{ AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+        RECT old_bounds{};
+        ::GetWindowRect(popup, &old_bounds);
         const bool painted = ::UpdateLayeredWindow(popup, nullptr, &destination, &size,
             memory.GetSafeHdc(), &source, 0, &blend, ULW_ALPHA) != FALSE;
+        // Clip the compositor blur too: transparent DIB corners alone leave a square halo.
+        if (painted && (!::IsWindowVisible(popup) || old_bounds.right - old_bounds.left != width
+            || old_bounds.bottom - old_bounds.top != height))
+        {
+            HRGN clip = ::CreateRoundRectRgn(0, 0, width + 1, height + 1, 2 * radius, 2 * radius);
+            if (clip && !::SetWindowRgn(popup, clip, TRUE))
+                ::DeleteObject(clip);
+        }
         memory.SelectObject(previous);
         return painted;
     }
