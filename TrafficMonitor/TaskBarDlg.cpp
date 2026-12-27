@@ -1206,7 +1206,9 @@ BOOL CTaskBarDlg::OnInitDialog()
     //初始化鼠标提示
     if (DarkUi::Enabled(theApp.m_win_version.GetBuildNumber()))
     {
-        m_rounded_tip.CreateEx(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW
+        // Per-pixel layered windows cannot use the compositor's native rounded frame.
+        const DWORD legacy = theApp.m_win_version.GetBuildNumber() < 22000 ? WS_EX_LAYERED : 0;
+        m_rounded_tip.CreateEx(legacy | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW
             | WS_EX_NOACTIVATE | WS_EX_TOPMOST, L"STATIC", nullptr, WS_POPUP,
             0, 0, 0, 0, nullptr, nullptr);
     }

@@ -116,6 +116,38 @@ namespace DarkUi
         return static_cast<BYTE>((covered * 255 + 8) / 16);
     }
 
+    // The popup owns the most recent DIB until the next sample or destruction.
+    inline LRESULT CALLBACK TooltipProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
+        UINT_PTR id, DWORD_PTR data)
+    {
+        const auto image = reinterpret_cast<HBITMAP>(data);
+        if (msg == WM_NCHITTEST) return HTTRANSPARENT;
+        if (msg == WM_ERASEBKGND) return 1;
+        if (msg == WM_PAINT)
+        {
+            PAINTSTRUCT ps{};
+            HDC target = ::BeginPaint(hwnd, &ps);
+            HDC source = ::CreateCompatibleDC(target);
+            if (source)
+            {
+                HGDIOBJ old = ::SelectObject(source, image);
+                RECT rc{};
+                ::GetClientRect(hwnd, &rc);
+                ::BitBlt(target, 0, 0, rc.right, rc.bottom, source, 0, 0, SRCCOPY);
+                ::SelectObject(source, old);
+                ::DeleteDC(source);
+            }
+            ::EndPaint(hwnd, &ps);
+            return 0;
+        }
+        if (msg == WM_NCDESTROY)
+        {
+            ::RemoveWindowSubclass(hwnd, TooltipProc, id);
+            ::DeleteObject(image);
+        }
+        return ::DefSubclassProc(hwnd, msg, wp, lp);
+    }
+
     inline bool TooltipAcrylic(HWND popup, bool dark)
     {
         constexpr auto marker = L"TrafficMonitor.TooltipGlass";
@@ -226,7 +258,17 @@ namespace DarkUi
                 ::RemovePropW(popup, light_key);
         }
         const bool dark = !::GetPropW(popup, light_key);
-        const bool glass = TooltipAcrylic(popup, dark);
+        const bool native_frame = !(::GetWindowLongPtrW(popup, GWL_EXSTYLE) & WS_EX_LAYERED);
+        if (native_frame && !::IsWindowVisible(popup))
+        {
+            const BOOL use_dark = dark;
+            const int rounded = 2; // DWMWCP_ROUND
+            const COLORREF border = dark ? RGB(68, 72, 74) : RGB(210, 210, 210);
+            ::DwmSetWindowAttribute(popup, static_cast<DWMWINDOWATTRIBUTE>(20), &use_dark, sizeof(use_dark));
+            ::DwmSetWindowAttribute(popup, static_cast<DWMWINDOWATTRIBUTE>(33), &rounded, sizeof(rounded));
+            ::DwmSetWindowAttribute(popup, static_cast<DWMWINDOWATTRIBUTE>(34), &border, sizeof(border));
+        }
+        const bool glass = native_frame && TooltipAcrylic(popup, dark);
         // White on black gives a coverage mask, independent of the theme.
         const CBrush background(RGB(0, 0, 0));
         ::FillRect(dc, &surface, static_cast<HBRUSH>(background.GetSafeHandle()));
@@ -247,7 +289,7 @@ namespace DarkUi
         // Premultiplied ARGB: match PopupAcrylic::Finish and Ink.
         const DWORD panel = glass ? (dark ? 0x44060707u : 0x33313131u)
                                   : (dark ? 0xff242424u : 0xfff7f7f7u);
-        const DWORD ink = dark ? 0xffcdd0d5u : 0xff1b1b1bu;
+        const DWORD ink = dark ? 0xffd7dadfu : 0xff1b1b1bu;
         const DWORD edge = dark ? 0xff44484au : 0xffd2d2d2u;
         for (int y = 0; y < height; ++y)
         {
@@ -256,7 +298,7 @@ namespace DarkUi
                 DWORD& pixel = pixels[static_cast<size_t>(y) * width + x];
                 const int dx = (std::min)(x, width - 1 - x);
                 const int dy = (std::min)(y, height - 1 - y);
-                if (dx < stroke || dy < stroke || (dx < radius && dy < radius))
+                if (!native_frame && (dx < stroke || dy < stroke || (dx < radius && dy < radius)))
                 {
                     const DWORD outer = TooltipCoverage(x, y, width, height, radius);
                     const DWORD inner = dx < stroke || dy < stroke ? 0 :
@@ -296,21 +338,28 @@ namespace DarkUi
         }
         destination.x = std::clamp(destination.x, work.left, work.right - width);
         destination.y = std::clamp(destination.y, work.top, work.bottom - height);
+        if (native_frame)
+        {
+            memory.SelectObject(previous);
+            DWORD_PTR old_image{};
+            ::GetWindowSubclass(popup, TooltipProc, 1, &old_image);
+            if (!::SetWindowSubclass(popup, TooltipProc, 1, reinterpret_cast<DWORD_PTR>(dib)))
+                return false;
+            bitmap.Detach();
+            if (old_image)
+                ::DeleteObject(reinterpret_cast<HBITMAP>(old_image));
+            if (!::SetWindowPos(popup, nullptr, destination.x, destination.y, width, height,
+                SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOREDRAW))
+                return false;
+            return ::RedrawWindow(popup, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOERASE) != FALSE;
+        }
+
+        // Windows 10: keep the original per-pixel rounded mask over an opaque panel.
         SIZE size{ width, height };
         POINT source{};
         BLENDFUNCTION blend{ AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
-        RECT old_bounds{};
-        ::GetWindowRect(popup, &old_bounds);
         const bool painted = ::UpdateLayeredWindow(popup, nullptr, &destination, &size,
             memory.GetSafeHdc(), &source, 0, &blend, ULW_ALPHA) != FALSE;
-        // Clip the compositor blur too: transparent DIB corners alone leave a square halo.
-        if (painted && (!::IsWindowVisible(popup) || old_bounds.right - old_bounds.left != width
-            || old_bounds.bottom - old_bounds.top != height))
-        {
-            HRGN clip = ::CreateRoundRectRgn(0, 0, width + 1, height + 1, 2 * radius, 2 * radius);
-            if (clip && !::SetWindowRgn(popup, clip, TRUE))
-                ::DeleteObject(clip);
-        }
         memory.SelectObject(previous);
         return painted;
     }
