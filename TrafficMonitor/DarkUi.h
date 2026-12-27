@@ -117,6 +117,38 @@ namespace DarkUi
         return static_cast<BYTE>((covered * 255 + 8) / 16);
     }
 
+    inline bool TooltipAcrylic(HWND popup)
+    {
+        constexpr auto marker = L"TrafficMonitor.TooltipGlass";
+        if (::IsWindowVisible(popup))
+            return ::GetPropW(popup, marker) != nullptr;
+
+        struct Policy { int state; DWORD flags, tint, animation; };
+        struct Attribute { int id; void* data; SIZE_T size; };
+        using SetAttribute = BOOL (WINAPI*)(HWND, Attribute*);
+        static const auto set = reinterpret_cast<SetAttribute>(
+            ::GetProcAddress(::GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
+        if (!set) return false;
+        HIGHCONTRASTW hc{ sizeof(hc) };
+        DWORD transparency = 1, bytes = sizeof(transparency);
+        ::RegGetValueW(HKEY_CURRENT_USER,
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+            L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &transparency, &bytes);
+        const bool enabled = transparency && !::GetSystemMetrics(SM_REMOTESESSION)
+            && ::SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0)
+            && !(hc.dwFlags & HCF_HIGHCONTRASTON);
+        // WCA_ACCENT_POLICY: acrylic blur behind the per-pixel text layer.
+        Policy policy{ 4, 0, 0xAA191714u, 0 };
+        Attribute attr{ 19, &policy, sizeof(policy) };
+        if (enabled && set(popup, &attr) &&
+            ::SetPropW(popup, marker, reinterpret_cast<HANDLE>(static_cast<INT_PTR>(1))))
+            return true;
+        ::RemovePropW(popup, marker);
+        policy = {};
+        set(popup, &attr);
+        return false;
+    }
+
     inline bool PaintSmoothTooltip(HWND window, HWND popup, const RECT& taskbar,
         bool horizontal_taskbar, POINT anchor, const CString& text)
     {
@@ -181,7 +213,8 @@ namespace DarkUi
         if (previous == nullptr)
             return false;
         const RECT surface{ 0, 0, width, height };
-        const CBrush background(TooltipBackground);
+        const bool glass = TooltipAcrylic(popup);
+        const CBrush background(glass ? RGB(0, 0, 0) : TooltipBackground);
         ::FillRect(dc, &surface, static_cast<HBRUSH>(background.GetSafeHandle()));
 
         RECT client{ horizontal_margin, vertical_margin, width - horizontal_margin, height - vertical_margin };
@@ -202,7 +235,19 @@ namespace DarkUi
             {
                 DWORD& pixel = pixels[static_cast<size_t>(y) * width + x];
                 const DWORD alpha = TooltipCoverage(x, y, width, height, radius);
-                if (alpha == 255)
+                if (glass)
+                {
+                    // GDI on black already gives premultiplied glyph channels.
+                    const DWORD r = (pixel >> 16) & 255, g = (pixel >> 8) & 255, b = pixel & 255;
+                    const DWORD ink = (std::min)(255uL, (std::max)({ r, g, b }) * 255 / GetRValue(Text));
+                    const DWORD tint = (255 - ink) * 96 / 255;
+                    const DWORD shade = tint * 27 / 255;
+                    pixel = (((ink + tint) * alpha / 255) << 24)
+                        | (((r + shade) * alpha / 255) << 16)
+                        | (((g + shade) * alpha / 255) << 8)
+                        | ((b + shade) * alpha / 255);
+                }
+                else if (alpha == 255)
                     pixel |= 0xff000000;
                 else
                 {
