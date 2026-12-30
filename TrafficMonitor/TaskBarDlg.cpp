@@ -13,6 +13,7 @@
 #include "WindowsWebExperienceDetector.h"
 #include "TaskbarHelper.h"
 #include "DarkUi.h"
+#include "TaskbarToggleWindows.h"
 
 #ifdef DEBUG
 // DX调试信息捕获
@@ -1442,6 +1443,32 @@ void CTaskBarDlg::OnLButtonDblClk(UINT nFlags, CPoint point)
     case DoubleClickAction::TASK_MANAGER:
         ShellExecuteW(NULL, _T("open"), (theApp.m_system_dir + L"\\Taskmgr.exe").c_str(), NULL, NULL, SW_NORMAL);       //打开任务管理器
         break;
+    case DoubleClickAction::TOGGLE_TASKBAR_EDGE:
+    {
+        // Share the standalone tool's lock. Explorer can synchronously notify
+        // this UI during the move, so do not block it or capture this dialog.
+        HANDLE guard = ::CreateMutexW(nullptr, FALSE, L"Local\\AudioMonitor.StandaloneTaskbarToggle");
+        if (!guard) {
+            AfxMessageBox(L"无法启动任务栏切换。", MB_ICONWARNING);
+            break;
+        }
+        if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+            ::CloseHandle(guard);
+            break;
+        }
+        if (!::QueueUserWorkItem([](LPVOID handle) -> DWORD {
+            const auto result = taskbar::ToggleWindows();
+            ::CloseHandle(handle);
+            if (result != taskbar::Result::Success)
+                ::MessageBoxW(nullptr, taskbar::DescribeError(result).c_str(),
+                              L"任务栏上下切换", MB_OK | MB_ICONWARNING);
+            return 0;
+        }, guard, WT_EXECUTEDEFAULT)) {
+            ::CloseHandle(guard);
+            AfxMessageBox(L"无法启动任务栏切换。", MB_ICONWARNING);
+        }
+        break;
+    }
     case DoubleClickAction::SEPCIFIC_APP:
         ShellExecuteW(NULL, _T("open"), (theApp.m_taskbar_data.double_click_exe).c_str(), NULL, NULL, SW_NORMAL);   //打开指定程序，默认任务管理器
         break;

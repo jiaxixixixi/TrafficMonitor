@@ -840,6 +840,8 @@
     <ClInclude Include="TaskbarColorDlg.h" />
     <ClInclude Include="TaskbarDefaultStyle.h" />
     <ClInclude Include="TaskBarDlg.h" />
+    <ClInclude Include="TaskbarToggle.h" />
+    <ClInclude Include="TaskbarToggleWindows.h" />
     <ClInclude Include="TaskBarDlgDrawCommon.h" />
     <ClInclude Include="TaskbarHelper.h" />
     <ClInclude Include="TaskbarItemOrderHelper.h" />
@@ -934,6 +936,7 @@
     <ClCompile Include="TaskbarColorDlg.cpp" />
     <ClCompile Include="TaskbarDefaultStyle.cpp" />
     <ClCompile Include="TaskBarDlg.cpp" />
+    <ClCompile Include="TaskbarToggleWindows.cpp" />
     <ClCompile Include="TaskBarDlgDrawCommon.cpp" />
     <ClCompile Include="TaskbarHelper.cpp" />
     <ClCompile Include="TaskbarItemOrderHelper.cpp" />

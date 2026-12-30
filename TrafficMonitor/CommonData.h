@@ -52,7 +52,8 @@ enum class DoubleClickAction
     TASK_MANAGER,       //任务管理器
     SEPCIFIC_APP,       //指定应用程序
     CHANGE_SKIN,        //更换皮肤
-    NONE                //不执行任何动作
+    NONE,               //不执行任何动作
+    TOGGLE_TASKBAR_EDGE = 8
 };
 
 //颜色模式

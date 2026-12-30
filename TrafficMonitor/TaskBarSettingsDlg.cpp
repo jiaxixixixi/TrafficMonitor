@@ -375,8 +375,10 @@ BOOL CTaskBarSettingsDlg::OnInitDialog()
     m_double_click_combo.AddString(CCommon::LoadText(IDS_OPEN_TASK_MANAGER));
     m_double_click_combo.AddString(CCommon::LoadText(IDS_SPECIFIC_APP));
     m_double_click_combo.AddString(CCommon::LoadText(IDS_NONE));
+    m_double_click_combo.AddString(L"切换任务栏上下位置");
     const DoubleClickAction actions[] = {DoubleClickAction::CONNECTION_INFO, DoubleClickAction::SHOW_MORE_INFO,
-        DoubleClickAction::OPTIONS, DoubleClickAction::TASK_MANAGER, DoubleClickAction::SEPCIFIC_APP, DoubleClickAction::NONE};
+        DoubleClickAction::OPTIONS, DoubleClickAction::TASK_MANAGER, DoubleClickAction::SEPCIFIC_APP, DoubleClickAction::NONE,
+        DoubleClickAction::TOGGLE_TASKBAR_EDGE};
     m_double_click_combo.SetCurSel(5);
     for (int i = 0; i < _countof(actions); ++i) {
         m_double_click_combo.SetItemData(i, static_cast<DWORD_PTR>(actions[i]));

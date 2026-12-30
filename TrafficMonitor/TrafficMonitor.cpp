@@ -4,6 +4,28 @@
 
 #include "stdafx.h"
 #include "TrafficMonitor.h"
+#include <vector>
+#pragma comment(lib, "Version.lib")
+
+// Recognize the legacy helper by its filename AND its embedded description.
+// Do not change unrelated custom actions or discard the saved path.
+static bool IsLegacyTaskbarToggle(const std::wstring& path)
+{
+    const auto slash = path.find_last_of(L"\\/");
+    if (slash == std::wstring::npos || _wcsicmp(path.c_str() + slash + 1, L"TaskbarToggle.exe") != 0 ||
+        path.size() < 3 || path[1] != L':' || ::GetDriveTypeW(path.substr(0, 3).c_str()) != DRIVE_FIXED)
+        return false;
+    DWORD unused = 0;
+    const DWORD size = ::GetFileVersionInfoSizeW(path.c_str(), &unused);
+    if (!size || size > 1024 * 1024)
+        return false;
+    std::vector<BYTE> info(size);
+    LPVOID value = nullptr;
+    UINT length = 0;
+    return ::GetFileVersionInfoW(path.c_str(), 0, size, info.data()) &&
+           ::VerQueryValueW(info.data(), L"\\StringFileInfo\\040904b0\\FileDescription", &value, &length) &&
+           value && length && wcscmp(static_cast<LPCWSTR>(value), L"Taskbar top/bottom toggle") == 0;
+}
 #include "TrafficMonitorDlg.h"
 #include "crashtool.h"
 #include "UpdateHelper.h"
@@ -188,6 +210,9 @@ void CTrafficMonitorApp::LoadConfig()
         static_cast<int>(m_taskbar_data.double_click_action) == 6)
         m_taskbar_data.double_click_action = DoubleClickAction::NONE;
     m_taskbar_data.double_click_exe = ini.GetString(L"task_bar", L"double_click_exe", (theApp.m_system_dir + L"\\Taskmgr.exe").c_str());
+    if (m_taskbar_data.double_click_action == DoubleClickAction::SEPCIFIC_APP &&
+        IsLegacyTaskbarToggle(m_taskbar_data.double_click_exe))
+        m_taskbar_data.double_click_action = DoubleClickAction::TOGGLE_TASKBAR_EDGE;
     m_taskbar_data.cm_graph_type = ini.GetBool(_T("task_bar"), _T("cm_graph_type"), true);
     m_taskbar_data.show_graph_dashed_box = ini.GetBool(L"task_bar", L"show_graph_dashed_box", false);
     m_taskbar_data.item_space = ini.GetInt(L"task_bar", L"item_space", 8);
